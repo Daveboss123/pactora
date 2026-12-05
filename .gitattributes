@@ -1,0 +1,3 @@
+docs/PRODUCT_BLUEPRINT.md -text
+*.sh text eol=lf
+*.gno text eol=lf

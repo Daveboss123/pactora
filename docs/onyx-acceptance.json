@@ -1,0 +1,126 @@
+{
+  "label": "Synthetic Gno Onyx testnet acceptance; no goods, money or customer data",
+  "chain": "onyx-1",
+  "rpc": "https://rpc.onyx.testnets.gno.land:443",
+  "realm": "gno.land/r/g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8/pactora",
+  "deployment": {
+    "height": 1648466,
+    "hash": "415743f6a45ea2d814ef0f0c2be7674d9048d9a2be2247586336d34010312125"
+  },
+  "purchase": "g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8_2f13b0071af2d8065b160132512f13ff_fc969dad5587aa8bc588d3ab8c4d38ef",
+  "closing": {
+    "height": 1648540,
+    "hash": "aa83a56d43fe197e018760ef7f77bde5f7a09a9ebcd540c31bf5bc66262e19d3"
+  },
+  "snapshot": "COMPLETED|14|2|40135ab6581b5e222bfb02f3f599d8d7d9404dadc00ca076e91c175ec1336cf5|0|0",
+  "signedTransactions": [
+    {
+      "action": "link",
+      "actor": "g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8",
+      "hash": "669d6afa60dc881ece86dab8b01c0b10774a4a391d65642cf445a6146081000e",
+      "height": 1648489
+    },
+    {
+      "action": "register",
+      "actor": "g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8",
+      "hash": "fb811e9ca13d44e8451fe39572a102372e0c5de6a6482931d910dc9276bc57fe",
+      "height": 1648495
+    },
+    {
+      "action": "link",
+      "actor": "g1vmmzmkfv3jfhzdxsgu7h8r8sgys6lsd3d8f0tj",
+      "hash": "52eff4aa3fbcb41c20ddf5019d086a11543a8464b06fe506511a0eb5ef54ee11",
+      "height": 1648498
+    },
+    {
+      "action": "register",
+      "actor": "g1vmmzmkfv3jfhzdxsgu7h8r8sgys6lsd3d8f0tj",
+      "hash": "12b1de9280f08789f9d436a25e508b5ca015af963863594fbf092771d32d2783",
+      "height": 1648501
+    },
+    {
+      "action": "create",
+      "actor": "g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8",
+      "hash": "1df6c2983dd3b1a15234725e3cf1f32124521663cd7aecb1eedbece120b09c43",
+      "height": 1648504
+    },
+    {
+      "action": "accept",
+      "actor": "g1vmmzmkfv3jfhzdxsgu7h8r8sgys6lsd3d8f0tj",
+      "hash": "02a8e460b3902f10478d8442d2356bdbb7d1c37cc344b12861920f842c1e416d",
+      "height": 1648507
+    },
+    {
+      "action": "amend",
+      "actor": "g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8",
+      "hash": "b96c37ce2e6192b4c6fb1e024c303d490cb536cc2c3f2ecb135028d54e77cb2b",
+      "height": 1648510
+    },
+    {
+      "action": "accept_amendment",
+      "actor": "g1vmmzmkfv3jfhzdxsgu7h8r8sgys6lsd3d8f0tj",
+      "hash": "e8df50d2de7c8af7456961866665f03c4de0f45c02c3cef15ff0a552b4b862f4",
+      "height": 1648513
+    },
+    {
+      "action": "receive",
+      "actor": "g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8",
+      "hash": "48b2d6d736882d92546c2eda86a95635c0a3b1a8fba2d0662a30c996471de72a",
+      "height": 1648516
+    },
+    {
+      "action": "ack_receipt",
+      "actor": "g1vmmzmkfv3jfhzdxsgu7h8r8sgys6lsd3d8f0tj",
+      "hash": "76fad5acfec67d67e25d154e237aa7dbee785bab7852602b2462c9662982387f",
+      "height": 1648519
+    },
+    {
+      "action": "raise",
+      "actor": "g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8",
+      "hash": "ec1faeec6532e8c727255162c018d5df67d91eda55b6c8ec9d126ead3d066af3",
+      "height": 1648521
+    },
+    {
+      "action": "respond",
+      "actor": "g1vmmzmkfv3jfhzdxsgu7h8r8sgys6lsd3d8f0tj",
+      "hash": "f817456c1c0486a5c11535bb5d89d4aee8956e4c0ed3ed2359b4f798a73ff228",
+      "height": 1648524
+    },
+    {
+      "action": "resolve_propose",
+      "actor": "g1vmmzmkfv3jfhzdxsgu7h8r8sgys6lsd3d8f0tj",
+      "hash": "d3b65d052131b4a1eafb42dcad63e043bafdac23c9e5d3f117ef663263d57b33",
+      "height": 1648526
+    },
+    {
+      "action": "resolve_accept",
+      "actor": "g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8",
+      "hash": "5966f9cffce35a289a0cdea14678574b134b859edb70396e1c1a3d8db8732657",
+      "height": 1648529
+    },
+    {
+      "action": "resolve_propose",
+      "actor": "g1vmmzmkfv3jfhzdxsgu7h8r8sgys6lsd3d8f0tj",
+      "hash": "5078be73ac2b60413d00b867f0c1bc39f042e4387491b2695521f6c8df721a95",
+      "height": 1648532
+    },
+    {
+      "action": "resolve_accept",
+      "actor": "g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8",
+      "hash": "da38ccd89994f85a8d2f742c987cb4ed7a46e88e08d33956e4e6c8e69de55b9c",
+      "height": 1648535
+    },
+    {
+      "action": "close_propose",
+      "actor": "g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8",
+      "hash": "26f967d1cd62ea1bd3dc6d0e93133ceed37653a5a4d9f200036940b53b8bf537",
+      "height": 1648538
+    },
+    {
+      "action": "close_accept",
+      "actor": "g1vmmzmkfv3jfhzdxsgu7h8r8sgys6lsd3d8f0tj",
+      "hash": "aa83a56d43fe197e018760ef7f77bde5f7a09a9ebcd540c31bf5bc66262e19d3",
+      "height": 1648540
+    }
+  ]
+}

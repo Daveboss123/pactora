@@ -1,0 +1,17 @@
+# Pactora — backend architecture
+
+One Fastify/TypeScript application, PostgreSQL via Drizzle's parameterised SQL query layer, Better Auth for email/password and sessions, one Gno realm, and a small polling job. No separate message broker or microservices. Deployment configuration must explicitly identify the chain/network, realm, database, origins, email and private file storage.
+
+## Boundaries
+
+1. **HTTP** — validate path, body and query with strict schemas. Resolve the verified account and organisation/scope on the server. Cookie-authenticated changes require the trusted origin; safe errors never include private bodies, credentials or chain traces. Tenant guards also protect read APIs, token claims and documents.
+2. **Application** — separate membership/supplier relationships, purchases, receipts, invoice matching, documents and transaction intents. Persist exact private records and audit events in database transactions. Integer minor units and explicit 0.001 quantity units are never converted to floating point for computation.
+3. **Realm** — wallet-authorised organisation registry and state machine. Only direct wallet calls may write. Every shared-order transition uses an expected revision and a signed UTC deadline; agreement versions stay separate. Only opaque values and commitments cross the public boundary. Store a stable `p2` operation receipt and emit an event so a projector can later link a chain action to its original wallet and transaction.
+4. **Signing and indexing** — API prepares exact wallet requests, not private-key operations. Wallet or `gnokey` submits. Poll sequential RPC blocks/transaction results with a durable cursor; recover lost callbacks, verify events against immutable realm state, and refuse unknown/stale updates. A reported hash is only a hint; a timeout is reconciled by committed history. Indexer discovery is an optional transport optimisation rather than proof. Operators can preview a verified projection rebuild before applying it.
+5. **Private data** — PostgreSQL stores typed records, relationships, evidence metadata, salts, activity and projections. File bytes belong behind a private storage interface (private S3-compatible bucket in hosted operation, local files in development); short-lived app-signed access URLs still require current authentication and scope.
+
+## Key flows
+
+- Registration proves email control, not legal identity. Wallet linking proves control through a distinct challenge action. The initial on-chain owner scopes the organisation's chain key to their signer; separate owner actions grant or revoke additional wallet roles. Realm state, not the API, ultimately rejects revoked signers. Organisation membership changes are not themselves on-chain revocation.
+- For shared mutations, validate the actor and current private projection in a transaction, persist an immutable intent and, where applicable, a canonical artefact, and return the exact signing arguments. Only confirmed matching events advance private state. The block cursor advances after projection; retries must not apply an event twice. Unmatched chain changes must be tracked without attaching unverified private terms.
+- Purchase terms, receipt aggregates, reconciliation status and dispute state are separate. A final transition needs counterparty agreement and no unresolved discrepancies. The realm cannot evaluate prices, physical evidence or whether invoices are correct; the application computes the comparison and prepares explicit closure terms.

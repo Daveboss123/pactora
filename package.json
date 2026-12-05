@@ -1,0 +1,36 @@
+{
+  "name": "pactora",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.20.0 <25",
+    "npm": ">=11 <12"
+  },
+  "packageManager": "npm@11.19.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "migrate": "node --env-file-if-exists=.env dist/apps/api/src/migrate.js",
+    "start": "node --env-file-if-exists=.env dist/apps/api/src/main.js",
+    "resync": "node --env-file-if-exists=.env dist/apps/api/src/resync.js",
+    "docs:openapi": "npm run build && node scripts/export-openapi.mjs",
+    "test": "npm run build && node --test \"dist/tests/**/*.test.js\""
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1185.0",
+    "@fastify/rate-limit": "11.3.0",
+    "better-auth": "1.7.29",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.8",
+    "nodemailer": "10.6.3",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/nodemailer": "8.0.2",
+    "@types/pg": "8.23.1",
+    "typescript": "7.0.2"
+  }
+}
