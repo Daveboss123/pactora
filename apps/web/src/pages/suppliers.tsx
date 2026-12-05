@@ -1,11 +1,12 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Building2, FilePlus2, Link2 } from 'lucide-react';
 import { listRelationships } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { canCreateOrder, useWorkspace } from '@/components/app-shell';
+import { InvitationSection } from '@/components/invitations';
 import { EmptyState, ErrorPanel, LoadingTable, PageHeader, useDocumentTitle } from '@/components/states';
-import { Badge, TableShell, Td, Th, Tr } from '@/components/ui';
+import { Badge, Card, CardHeader, TableShell, Td, Th, Tr } from '@/components/ui';
 
 export function SuppliersPage() {
   const { org } = useWorkspace();
@@ -14,8 +15,10 @@ export function SuppliersPage() {
 
   const relationships = useQuery({
     queryKey: ['relationships', org.id, 'all'],
-    queryFn: () => listRelationships(org.id, { limit: 100 })
+    queryFn: () => listRelationships(org.id, { limit: 100 }),
+    enabled: !org.scoped_order_id
   });
+  if (org.scoped_order_id) return <Navigate to="/app/orders" replace />;
 
   const rows = relationships.data ?? [];
   const scoped = rows.filter((row) => row.scoped_order_id).length;
@@ -60,7 +63,7 @@ export function SuppliersPage() {
           description={
             supplierSide
               ? 'When a buyer invites this organisation to an order, the buyer appears here with the scope of access.'
-              : 'Create a draft order and invite the supplier to it. Once they claim the invitation, the relationship and its scope appear here.'
+              : 'Invite a regular supplier below, or invite a supplier directly from a draft order. The relationship appears here once they claim the invitation.'
           }
           action={
             canCreateOrder(org) ? (
@@ -168,6 +171,14 @@ export function SuppliersPage() {
         <p className="text-[12px] leading-5 text-ink-3">
           Showing up to 100 relationships. Supplier invitations are issued from a draft order by an owner, admin or purchasing member.
         </p>
+      ) : null}
+      {canCreateOrder(org) ? (
+        <Card>
+          <CardHeader title="Ongoing supplier relationships" description="Invite a supplier to work with this organisation. This invitation does not give them access to any draft order." />
+          <div className="p-5">
+            <InvitationSection key={`${org.id}:${org.role}`} orgId={org.id} scope={{ kind: 'supplier' }} />
+          </div>
+        </Card>
       ) : null}
     </div>
   );

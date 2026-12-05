@@ -29,7 +29,7 @@ Prerequisites are the same as the backend: Node 24.20, PostgreSQL 16, and the Gn
 5. In the repository root: `npm run build`, `npm run migrate`, `npm start`.
 6. In `apps/web`: `npm ci`, then `npm run dev`. The dev server proxies `/api` to `http://127.0.0.1:3000` (override with `VITE_API_PROXY`).
 
-Dev mail (verification and reset links) lands as JSON files in `DEV_MAIL_DIR` (`.local/mail` in this workspace). Open the link from the file; it returns to `/sign-in?verified=true`.
+Dev mail (verification, reset and optional invitation emails) lands as JSON files in `DEV_MAIL_DIR` (`.local/mail` in this workspace). Open the provider’s verification link, then sign in or reopen the original invitation. Do not copy the JSON files into Git.
 
 Typecheck and build the client with `npm run typecheck` and `npm run build` inside `apps/web`.
 
@@ -42,6 +42,14 @@ Manual end-to-end run on the local stack, not a synthetic fixture:
 - Create a draft order with two lines; totals computed in minor units (`£897.00`).
 - Orders list, order detail (draft terms, delivery/invoice/check empty states, version history, activity), suppliers, settings.
 - Organisation profile save with dirty-state detection; chain diagnostics show cursor lag and last poll.
+
+### Invitation and team slice
+
+- Settings: invite a member to a permitted workspace role; edit, deactivate or reactivate an existing member. Workspace roles do not grant signing authority.
+- Suppliers: invite an ongoing supplier from the directory, or attach a supplier to a buyer draft without revealing its terms. A recipient may use an eligible existing supplier organisation, create a full one, or choose one-order access for a scoped invite.
+- Order access: owners, admins and supplier admins can invite auditors to a non-draft order. Auditors use separate read-only views at `/audit`, including when they have no organisation membership. Revoking an unused link is not the same as revoking an existing grant; post-claim auditor grant management is not exposed in the client yet.
+- Lists show status without tokens. Creation and replacement show a one-time link in the mounted panel; links keep secrets in a URL fragment. Replacement and revocation require confirmation. Optional email uses the existing transport.
+- Local Playwright run (`.local/browser-invitations.cjs`): browser sign-up and verification, local mail delivery, member link replacement (old link rejected), claim, role change, deactivate/reactivate, scoped supplier link revocation (revoked link rejected), new supplier claim, and draft access denied to that supplier. `axe-core` 4.10.2 reported 0 violations on Settings at 390 and 1440 px and the draft order invitation at 390 px, with no page overflow. Auditor issuance and claim on a shared order were deferred to the signed-order browser run. Hosted email and Onyx browser testing were not run.
 
 ## Accessibility and responsive checks
 
@@ -57,7 +65,6 @@ Manual end-to-end run on the local stack, not a synthetic fixture:
 These are visible gaps, not hidden stubs:
 
 - Signing intents: the API exposes `POST /purchase-orders/:id/signing-intents` with `Idempotency-Key` and nine ordered wire arguments. There is no UI yet, so no order can advance past `DRAFT` in the client.
-- Invitations: `POST /organizations/{org}/invitations` (supplier, member, auditor) has no issuing UI; only the claim screen at `/invitations/accept` exists.
 - Deliveries/receipts, invoice versions and invoice checks: read sections exist inside order detail but there are no create flows.
 - Discrepancies and resolutions.
 - Wallet binding and organisation registration flows in Settings (currently read-only status).

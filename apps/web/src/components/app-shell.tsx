@@ -15,7 +15,7 @@ import {
   Settings,
   X
 } from 'lucide-react';
-import { isUnauthorised, listOrganizations, me } from '@/lib/api';
+import { isUnauthorised, listAuditOrders, listOrganizations, me } from '@/lib/api';
 import { signOut } from '@/lib/auth';
 import type { Me, Organization } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -79,6 +79,11 @@ export function WorkspaceLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const organizations = organizationsQuery.data ?? [];
+  const auditAccess = useQuery({
+    queryKey: ['audit-orders', 'entry'],
+    queryFn: () => listAuditOrders({ limit: 1 }),
+    enabled: organizationsQuery.isSuccess && organizations.length === 0
+  });
   const org = useMemo(
     () => organizations.find((candidate) => candidate.id === orgId) ?? organizations[0],
     [organizations, orgId]
@@ -128,7 +133,11 @@ export function WorkspaceLayout() {
       </div>
     );
   }
-  if (!org) return <Navigate to="/setup" replace />;
+  if (!org) {
+    if (auditAccess.isPending) return <FullPageLoading />;
+    if (auditAccess.isError) return <div className="mx-auto max-w-lg px-6 py-24"><ErrorPanel error={auditAccess.error} onRetry={() => void auditAccess.refetch()} /></div>;
+    return <Navigate to={auditAccess.data.length ? '/audit' : '/setup'} replace />;
+  }
 
   const switchOrg = (nextId: string) => {
     setOrgId(nextId);
@@ -315,6 +324,9 @@ function AccountMenu({ me, onSignOut, compact }: { me: Me; onSignOut: () => Prom
       <MenuItem icon={<Settings className="size-4" />} to="/app/settings">
         Account and organisation
       </MenuItem>
+      <MenuItem icon={<FileText className="size-4" />} to="/audit">
+        Orders shared with you
+      </MenuItem>
       <MenuSeparator />
       <MenuItem
         icon={<LogOut className="size-4" />}
@@ -337,12 +349,12 @@ const navItems = [
   { to: '/app/settings', label: 'Settings', icon: Settings, end: false }
 ];
 
-function Navigation({ onNavigate }: { onNavigate?: () => void }) {
+function Navigation({ scoped, onNavigate }: { scoped: boolean; onNavigate?: () => void }) {
   return (
     <nav className="px-3 py-4" aria-label="Primary">
       <p className="mb-1 px-2 text-[11.5px] leading-4 font-medium text-ink-3">Workspace</p>
       <ul className="space-y-0.5">
-        {navItems.slice(0, 3).map((item) => (
+        {navItems.slice(0, scoped ? 2 : 3).map((item) => (
           <li key={item.to}>
             <NavItem item={item} onNavigate={onNavigate} />
           </li>
@@ -412,7 +424,7 @@ function SidebarBody({
         {compact ? (
           <nav className="px-3 py-4" aria-label="Primary">
             <ul className="space-y-1">
-              {navItems.map((item) => {
+            {navItems.filter((item) => !org.scoped_order_id || item.to !== '/app/suppliers').map((item) => {
                 const Icon = item.icon;
                 return (
                   <li key={item.to}>
@@ -437,7 +449,7 @@ function SidebarBody({
             </ul>
           </nav>
         ) : (
-          <Navigation onNavigate={onNavigate} />
+          <Navigation scoped={Boolean(org.scoped_order_id)} onNavigate={onNavigate} />
         )}
       </div>
       <div className={cn('shrink-0 border-t border-line', compact ? 'flex justify-center py-3' : 'px-2 py-3')}>

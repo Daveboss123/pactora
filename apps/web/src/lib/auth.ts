@@ -8,16 +8,13 @@ import { authRequest } from './api';
 export const signIn = (email: string, password: string) =>
   authRequest('sign-in/email', { email, password });
 
-/** Verification links return to sign-in with a short confirmation banner. */
-export const VERIFIED_CALLBACK = '/sign-in?verified=true';
-
 export const signUp = (input: { email: string; password: string; name: string }) =>
-  authRequest('sign-up/email', { ...input, callbackURL: VERIFIED_CALLBACK });
+  authRequest('sign-up/email', input);
 
 export const signOut = () => authRequest('sign-out', {});
 
 export const resendVerification = (email: string) =>
-  authRequest('send-verification-email', { email, callbackURL: VERIFIED_CALLBACK });
+  authRequest('send-verification-email', { email });
 
 export const requestPasswordReset = (email: string) =>
   authRequest('request-password-reset', { email, redirectTo: '/reset-password' });

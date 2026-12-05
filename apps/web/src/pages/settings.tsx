@@ -7,6 +7,7 @@ import { updateName } from '@/lib/auth';
 import { formatDate, formatDateTime, relativeTime, shortId, truncateMiddle } from '@/lib/format';
 import type { Member, Me, Organization, Role } from '@/lib/types';
 import { canManage, useWorkspace } from '@/components/app-shell';
+import { InvitationSection, teamInviteRoles } from '@/components/invitations';
 import { Details, Detail, ErrorPanel, FormError, Notice, PageHeader, Skeleton, useDocumentTitle } from '@/components/states';
 import { IntentBadge, modeLabels, roleLabels } from '@/components/status';
 import { Badge, Button, Card, CardHeader, CopyButton, Field, Input, Mono, Select } from '@/components/ui';
@@ -37,7 +38,7 @@ export function SettingsPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-6">
           <OrganisationSection key={`org-${org.id}`} org={org} />
-          {canManage(org.role) ? <TeamSection key={`team-${org.id}`} org={org} me={me} /> : null}
+          {canManage(org.role) && !org.scoped_order_id ? <TeamSection key={`team-${org.id}-${org.role}`} org={org} me={me} /> : null}
         </div>
         <div className="flex flex-col gap-6">
           <AccountSection key={`account-${me.id}`} me={me} />
@@ -237,13 +238,19 @@ function TeamSection({ org, me }: { org: Organization; me: Me }) {
   const [saving, setSaving] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
 
+  const inviteRoles = teamInviteRoles(org);
+  const canEdit = (member: Member) =>
+    member.user_id !== me.id && member.role !== 'owner' && !org.sync_conflict &&
+    (org.role === 'owner' || member.role !== 'admin') &&
+    (org.role !== 'supplier_admin' || (org.mode !== 'buyer' && supplierRoles.includes(member.role)));
+
   const save = async (member: Member, patch: { role?: Role; active?: boolean }) => {
+    if (saving || !canEdit(member)) return;
     setError('');
     setSaving(member.user_id);
     try {
       await updateMember(org.id, member.user_id, { role: patch.role ?? member.role, active: patch.active ?? member.active });
-      await members.refetch();
-      await refresh();
+      await Promise.all([members.refetch(), refresh()]);
       setConfirming(null);
     } catch (saveError) {
       setError(errorMessage(saveError));
@@ -252,17 +259,13 @@ function TeamSection({ org, me }: { org: Organization; me: Me }) {
     }
   };
 
-  const optionsFor = (member: Member): Role[] => {
-    if (org.role === 'supplier_admin') return supplierRoles;
-    if (org.role === 'admin') return standardRoles.filter((role) => role !== 'admin');
-    return standardRoles;
-  };
+  const roleOptions = org.role === 'supplier_admin' ? supplierRoles : org.role === 'admin' ? standardRoles.filter((role) => role !== 'admin') : standardRoles;
 
   return (
     <Card>
       <CardHeader
         title="Team and permissions"
-        description="Member access is separate from wallet authority. New members join through an invitation sent to their verified email."
+        description="Manage who can work in this organisation. Workspace access and signing permissions are separate."
       />
       <div className="p-5">
         <FormError className="mb-4">{error}</FormError>
@@ -278,35 +281,33 @@ function TeamSection({ org, me }: { org: Organization; me: Me }) {
           <ul className="divide-y divide-line">
             {(members.data ?? []).map((member) => {
               const isSelf = member.user_id === me.id;
-              const isOwner = member.role === 'owner';
-              const locked = isSelf || isOwner || saving === member.user_id;
               return (
                 <li key={member.user_id} className="flex flex-col gap-2 py-3.5 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-ink">
-                        <span className="truncate">{member.name}</span>
+                        <span className="min-w-0 wrap-anywhere">{member.name}</span>
                         {isSelf ? <Badge tone="neutral">You</Badge> : null}
                         {!member.active ? <Badge tone="warning">Paused</Badge> : null}
                       </p>
                     </div>
-                    {isOwner ? (
-                      <Badge tone="primary" dot={false}>
-                        Owner
+                    {!canEdit(member) ? (
+                      <Badge tone={member.role === 'owner' ? 'primary' : 'neutral'} dot={false}>
+                        {roleLabels[member.role]}
                       </Badge>
                     ) : (
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="w-[170px]">
+                        <div className="w-[170px] max-w-full">
                           <label htmlFor={`role-${member.user_id}`} className="sr-only">
                             Role for {member.name}
                           </label>
                           <Select
                             id={`role-${member.user_id}`}
                             value={member.role}
-                            disabled={locked}
+                            disabled={Boolean(saving)}
                             onChange={(event) => void save(member, { role: event.target.value as Role })}
                           >
-                            {optionsFor(member).map((role) => (
+                            {roleOptions.map((role) => (
                               <option key={role} value={role}>
                                 {roleLabels[role]}
                               </option>
@@ -317,28 +318,31 @@ function TeamSection({ org, me }: { org: Organization; me: Me }) {
                           <span className="flex items-center gap-1.5">
                             <Button
                               variant="danger"
-                              size="sm"
                               loading={saving === member.user_id}
+                              disabled={Boolean(saving)}
                               onClick={() => void save(member, { active: false })}
                             >
-                              Confirm
+                              Confirm deactivate
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
+                            <Button variant="ghost" disabled={Boolean(saving)} onClick={() => setConfirming(null)}>
                               Cancel
                             </Button>
                           </span>
                         ) : member.active ? (
-                          <Button variant="ghost" size="sm" disabled={locked} onClick={() => setConfirming(member.user_id)}>
+                          <Button variant="ghost" disabled={Boolean(saving)} aria-label={`Deactivate ${member.name}`} onClick={() => setConfirming(member.user_id)}>
                             Deactivate
                           </Button>
                         ) : (
-                          <Button variant="secondary" size="sm" disabled={locked} onClick={() => void save(member, { active: true })}>
+                          <Button variant="secondary" disabled={Boolean(saving)} aria-label={`Reactivate ${member.name}`} onClick={() => void save(member, { active: true })}>
                             Reactivate
                           </Button>
                         )}
                       </div>
                     )}
                   </div>
+                  {confirming === member.user_id ? (
+                    <p className="text-[13px] text-ink-2">This removes {member.name}’s access to the workspace. It does not revoke a wallet on-chain.</p>
+                  ) : null}
                 </li>
               );
             })}
@@ -347,10 +351,12 @@ function TeamSection({ org, me }: { org: Organization; me: Me }) {
         <div className="mt-4 flex items-start gap-2.5 border-t border-line pt-3">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ink-3" aria-hidden="true" />
           <p className="text-[11.5px] leading-5 text-ink-3">
-            Only an owner can change another admin's access. A change here does not remove a wallet's on-chain authority; finish that in
-            the organisation's signing actions.
+            Only an owner can change another admin’s access. Revoke signing authority on-chain before changing access for an authorised wallet.
           </p>
         </div>
+      </div>
+      <div className="border-t border-line p-5">
+        <InvitationSection orgId={org.id} scope={{ kind: 'member', roles: inviteRoles }} canIssue={inviteRoles.length > 0} />
       </div>
     </Card>
   );

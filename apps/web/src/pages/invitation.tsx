@@ -27,24 +27,41 @@ export function InvitationPage() {
     enabled: meQuery.isSuccess
   });
 
-  const token = useMemo(() => {
-    const fromHash = new URLSearchParams(location.hash.replace(/^#/, '')).get('token');
-    return fromHash ?? new URLSearchParams(location.search).get('token') ?? '';
-  }, [location.hash, location.search]);
+  const token = useMemo(() => new URLSearchParams(location.hash.slice(1)).get('token') ?? '', [location.hash]);
 
   const [stage, setStage] = useState<'intro' | 'supplier'>('intro');
   const [choice, setChoice] = useState<'new' | 'existing'>('new');
   const [existingOrgId, setExistingOrgId] = useState('');
+  const [lightweight, setLightweight] = useState(false);
   const [draft, setDraft] = useState<ProfileDraft>(defaultProfile);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ClaimResult | null>(null);
 
-  const signInPath = `/sign-in?next=${encodeURIComponent(`/invitations/accept#token=${token}`)}`;
+  // Do not put the one-time secret in a query string or verification callback.
+  const signInState = { from: `/invitations/accept#token=${encodeURIComponent(token)}` };
 
+  if (result) {
+    const reviewing = !result.organizationId && result.orderId;
+    return (
+      <AuthShell title="Invitation accepted">
+        <Notice tone="success" title={reviewing ? 'Read-only access granted' : result.relationshipId ? 'Supplier relationship linked' : 'Workspace access granted'}>
+          {reviewing ? 'You can review this order without joining the organisation.' : result.relationshipId && result.orderId
+            ? 'The buyer can now share the order with your organisation. Until then, their draft stays private.'
+            : 'The organisation is now available in your workspace.'}
+        </Notice>
+        <Link
+          to={reviewing ? `/audit/orders/${result.orderId}` : result.relationshipId ? '/app/orders' : '/app'}
+          className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-strong"
+        >
+          {reviewing ? 'Open shared order' : 'Open workspace'}
+        </Link>
+      </AuthShell>
+    );
+  }
   if (meQuery.isError && isUnauthorised(meQuery.error) && token) {
-    return <Navigate to={signInPath} replace />;
+    return <Navigate to="/sign-in" state={signInState} replace />;
   }
   if (!token) {
     return (
@@ -64,7 +81,7 @@ export function InvitationPage() {
       </AuthShell>
     );
   }
-  if (meQuery.isPending || organizationsQuery.isPending) {
+  if (meQuery.isPending || (meQuery.isSuccess && organizationsQuery.isPending)) {
     return (
       <AuthShell title="Accept invitation" description="Checking your account and the invitation.">
         <p className="text-sm text-ink-2" role="status">
@@ -83,10 +100,11 @@ export function InvitationPage() {
 
   const organisations = organizationsQuery.data ?? [];
   const eligible = organisations.filter(
-    (org) => org.mode !== 'buyer' && (org.role === 'owner' || org.role === 'admin' || org.role === 'supplier_admin')
+    (org) => !org.scoped_order_id && org.mode !== 'buyer' && (org.role === 'owner' || org.role === 'admin' || org.role === 'supplier_admin')
   );
 
-  const accept = async (extra?: { profile?: ReturnType<typeof toProfile>; existingOrgId?: string }) => {
+  const accept = async (extra?: { profile?: ReturnType<typeof toProfile>; existingOrgId?: string; lightweight?: boolean }) => {
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
@@ -97,14 +115,15 @@ export function InvitationPage() {
       } catch {
         /* ignore */
       }
-      await queryClient.invalidateQueries({ queryKey: ['organizations'] });
-      navigate(claimed.orderId ? `/app/orders/${claimed.orderId}` : '/app', { replace: true });
+      void queryClient.invalidateQueries({ queryKey: ['organizations'] });
+      void queryClient.invalidateQueries({ queryKey: ['audit-orders'] });
+      navigate('/invitations/accept', { replace: true });
     } catch (claimError) {
       if (claimError instanceof ApiError && claimError.code === 'PROFILE_REQUIRED') {
         setStage('supplier');
         setError('');
       } else if (claimError instanceof ApiError && claimError.code === 'INVITE_SCOPE_REQUIRED') {
-        setError('This supplier invitation is limited to a purchase order, but the order is no longer available. Ask for a new invitation.');
+        setError('This is an ongoing supplier invitation. Clear “Limit access to one purchase order” and try again.');
       } else {
         setError(errorMessage(claimError));
       }
@@ -127,24 +146,8 @@ export function InvitationPage() {
     setErrors(next);
     setError('');
     if (Object.keys(next).length) return;
-    await accept({ profile: toProfile(draft) });
+    await accept({ profile: toProfile(draft), lightweight });
   };
-
-  if (result) {
-    return (
-      <AuthShell title="Invitation accepted" description="The shared record is ready.">
-        <Notice tone="success" title="You now have access">
-          {result.orderId ? 'The purchase order has been added to your workspace.' : 'The organisation has been added to your workspace.'}
-        </Notice>
-        <Link
-          to={result.orderId ? `/app/orders/${result.orderId}` : '/app'}
-          className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-strong"
-        >
-          Open workspace
-        </Link>
-      </AuthShell>
-    );
-  }
 
   if (stage === 'supplier') {
     return (
@@ -165,7 +168,7 @@ export function InvitationPage() {
                 <label
                   key={option.value}
                   className={cn(
-                    'cursor-pointer rounded-lg border p-3.5 transition-colors',
+                    'cursor-pointer rounded-lg border p-4 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary',
                     choice === option.value ? 'border-primary bg-primary-soft/50' : 'border-line bg-surface hover:bg-surface-2/70'
                   )}
                 >
@@ -175,6 +178,7 @@ export function InvitationPage() {
                     value={option.value}
                     checked={choice === option.value}
                     onChange={() => setChoice(option.value)}
+                    disabled={busy}
                     className="sr-only"
                   />
                   <span className="block text-[13px] font-medium text-ink">{option.title}</span>
@@ -187,7 +191,7 @@ export function InvitationPage() {
           {choice === 'existing' ? (
             eligible.length ? (
               <Field label="Supplier organisation" hint="You must be an owner, admin or supplier admin of this organisation.">
-                <Select value={existingOrgId} onChange={(event) => setExistingOrgId(event.target.value)}>
+                <Select value={existingOrgId} disabled={busy} onChange={(event) => setExistingOrgId(event.target.value)}>
                   <option value="">Choose an organisation</option>
                   {eligible.map((org: Organization) => (
                     <option key={org.id} value={org.id}>
@@ -198,18 +202,27 @@ export function InvitationPage() {
               </Field>
             ) : (
               <Notice tone="warning" title="No eligible organisation">
-                You do not manage a supplier organisation yet. Create a new one for this invitation.
+                {organizationsQuery.isError ? 'Existing organisations could not be loaded. Try refreshing the page.' : 'You do not manage a full supplier organisation yet. Create a new one for this invitation.'}
               </Notice>
             )
           ) : (
-            <OrganisationFields draft={draft} onChange={setDraft} errors={errors} disabled={busy} />
+            <>
+              <OrganisationFields draft={draft} onChange={setDraft} errors={errors} disabled={busy} />
+              <label className="flex min-h-11 items-start gap-3 py-2 text-[13px] leading-5 text-ink">
+                <input name="lightweight" type="checkbox" disabled={busy} checked={lightweight} onChange={(event) => setLightweight(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-primary" />
+                <span>
+                  Limit access to one purchase order
+                  <span className="block text-xs text-ink-2">Choose this only if the buyer invited you for a specific order.</span>
+                </span>
+              </label>
+            </>
           )}
 
           <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
             <Button variant="ghost" onClick={() => setStage('intro')} disabled={busy}>
               Back
             </Button>
-            <Button type="submit" variant="primary" loading={busy} className="sm:min-w-[170px]">
+            <Button type="submit" variant="primary" loading={busy} disabled={choice === 'existing' && !eligible.length} className="sm:min-w-[170px]">
               Accept invitation
               <ArrowRight className="size-4" aria-hidden="true" />
             </Button>
@@ -240,17 +253,24 @@ export function InvitationPage() {
           Accept invitation
           <ArrowRight className="size-4" aria-hidden="true" />
         </Button>
-        <button
-          type="button"
-          className="self-start rounded text-[12.5px] font-medium text-ink-2 hover:text-ink"
+        <Button
+          variant="ghost"
+          disabled={busy}
+          className="self-start"
           onClick={async () => {
-            await signOut();
-            queryClient.clear();
-            navigate(signInPath, { replace: true });
+            setBusy(true);
+            try {
+              await signOut();
+              queryClient.clear();
+              navigate('/sign-in', { replace: true, state: signInState });
+            } catch (signOutError) {
+              setError(errorMessage(signOutError));
+              setBusy(false);
+            }
           }}
         >
           Use a different account
-        </button>
+        </Button>
       </div>
     </AuthShell>
   );

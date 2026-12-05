@@ -53,6 +53,31 @@ export type Member = {
   active: boolean;
 };
 
+export type InvitationKind = 'supplier' | 'member' | 'auditor';
+
+export type InvitationStatus = 'PENDING' | 'CLAIMED' | 'EXPIRED' | 'REVOKED';
+
+export type Invitation = {
+  id: string;
+  email: string;
+  kind: InvitationKind;
+  order_id: string | null;
+  invited_role: Role | null;
+  expires_at: string;
+  last_sent_at: string | null;
+  status: InvitationStatus;
+};
+
+/** The token is returned only when an invitation is created or reissued. */
+export type CreatedInvitation = {
+  id: string;
+  token: string;
+  expiresAt: string;
+  delivery: 'SENT' | 'NOT_REQUESTED' | 'UNAVAILABLE';
+};
+
+export type AuditOrder = { id: string; public_reference: string; agreement: AgreementStatus };
+
 export type AgreementStatus =
   | 'DRAFT'
   | 'PENDING_SUPPLIER'

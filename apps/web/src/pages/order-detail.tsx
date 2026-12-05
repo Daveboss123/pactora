@@ -3,8 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, FileText, Landmark, ReceiptText, Scale } from 'lucide-react';
 import { getOrder, listActivity, listInvoices, listReceipts, listReconciliations } from '@/lib/api';
 import { formatDate, formatDateTime, formatMoney, formatQuantity, relativeTime, shortId, truncateMiddle } from '@/lib/format';
-import type { ActivityRecord, InvoiceRecord, OrderDetail, ReceiptRecord, ReconciliationRecord, Terms } from '@/lib/types';
-import { useWorkspace } from '@/components/app-shell';
+import type { ActivityRecord, InvoiceRecord, OrderDetail, Organization, ReceiptRecord, ReconciliationRecord, Terms } from '@/lib/types';
+import { canCreateOrder, canManage, useWorkspace } from '@/components/app-shell';
+import { InvitationSection } from '@/components/invitations';
 import { Details, Detail, ErrorPanel, Notice, PageHeader, Skeleton, useDocumentTitle } from '@/components/states';
 import {
   AgreementBadge,
@@ -49,7 +50,18 @@ function actionLabel(action: string) {
 export function OrderDetailPage() {
   const { id = '' } = useParams();
   const { org } = useWorkspace();
-  const orderQuery = useQuery({ queryKey: ['order', org.id, id], queryFn: () => getOrder(id, org.id), enabled: Boolean(id) });
+  return <OrderRecord key={`${org.id}:${org.role}:${id}`} id={id} org={org} />;
+}
+
+export function AuditOrderDetailPage() {
+  const { id = '' } = useParams();
+  return <OrderRecord key={id} id={id} />;
+}
+
+function OrderRecord({ id, org }: { id: string; org?: Organization }) {
+  const ordersPath = org ? '/app/orders' : '/audit';
+  const ordersLabel = org ? 'Purchase orders' : 'Orders shared with you';
+  const orderQuery = useQuery({ queryKey: ['order', org?.id ?? 'audit', id], queryFn: () => getOrder(id, org?.id), enabled: Boolean(id) });
   const order = orderQuery.data;
 
   useDocumentTitle(order ? `Order ${order.reference}` : 'Purchase order');
@@ -70,7 +82,7 @@ export function OrderDetailPage() {
     queryFn: () => listReconciliations(id, { limit: 50 }),
     enabled: Boolean(id) && hasTerms
   });
-  const activity = useQuery({ queryKey: ['activity', id], queryFn: () => listActivity(id, { limit: 30 }), enabled: Boolean(id) });
+  const activity = useQuery({ queryKey: ['activity', id], queryFn: () => listActivity(id, { limit: 30 }), enabled: Boolean(order) });
 
   if (orderQuery.isPending) {
     return (
@@ -85,9 +97,9 @@ export function OrderDetailPage() {
   if (orderQuery.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <Link to="/app/orders" className="-my-2 inline-flex w-fit items-center gap-1.5 rounded py-2 text-[12.5px] font-medium text-ink-2 hover:text-ink">
+        <Link to={ordersPath} className="-my-2 inline-flex w-fit items-center gap-1.5 rounded py-2 text-[12.5px] font-medium text-ink-2 hover:text-ink">
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Purchase orders
+          {ordersLabel}
         </Link>
         <ErrorPanel error={orderQuery.error} onRetry={() => void orderQuery.refetch()} />
       </div>
@@ -95,16 +107,18 @@ export function OrderDetailPage() {
   }
   if (!order) return null;
 
-  const side = org.id === order.buyerId ? 'Buying' : org.id === order.supplierId ? 'Selling' : 'Auditor access';
+  const side = org?.id === order.buyerId ? 'Buying' : org?.id === order.supplierId ? 'Selling' : 'Read-only';
   const currentTerms = order.terms?.body ?? null;
-  const termsCurrency = currentTerms?.currency ?? order.draft?.currency ?? org.profile.currency;
+  const termsCurrency = currentTerms?.currency ?? order.draft?.currency ?? org?.profile.currency ?? 'USD';
+  const supplierAccess = org && side === 'Buying' && order.agreement === 'DRAFT' && canCreateOrder(org);
+  const auditorAccess = org && side !== 'Read-only' && order.agreement !== 'DRAFT' && canManage(org.role);
 
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <Link to="/app/orders" className="-mt-2 mb-1 inline-flex items-center gap-1.5 rounded py-2 text-[12.5px] font-medium text-ink-2 hover:text-ink">
+        <Link to={ordersPath} className="-mt-2 mb-1 inline-flex items-center gap-1.5 rounded py-2 text-[12.5px] font-medium text-ink-2 hover:text-ink">
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Purchase orders
+          {ordersLabel}
         </Link>
         <PageHeader
           title={
@@ -124,7 +138,7 @@ export function OrderDetailPage() {
               </Badge>
             </>
           }
-          description="The shared record for this order: accepted terms, deliveries and invoice checks visible to this organisation."
+          description={org ? 'The shared record for this order: terms, deliveries and invoice checks.' : 'You can review this purchase record but cannot change it.'}
         />
       </div>
 
@@ -159,7 +173,7 @@ export function OrderDetailPage() {
             <span className="text-[12.5px] text-ink-2">Not recorded on-chain yet</span>
           )}
           <span className="ml-auto text-[12px] text-ink-3">
-            {side === 'Buying' ? 'Buyer organisation' : side === 'Selling' ? 'Supplier organisation' : 'Read-only auditor'}
+            {side === 'Buying' ? 'Buyer organisation' : side === 'Selling' ? 'Supplier organisation' : 'Read-only access'}
           </span>
         </div>
       </Card>
@@ -213,6 +227,17 @@ export function OrderDetailPage() {
           </div>
         </Card>
       )}
+
+      {supplierAccess && org ? (
+        <Card>
+          <CardHeader title="Supplier access" description={order.supplierId
+            ? 'A supplier is linked to this draft. They can view it once you share the order.'
+            : 'Invite the supplier for this order. They can claim the invitation now, but won’t see the draft until you share it.'} />
+          <div className="p-5">
+            <InvitationSection orgId={org.id} scope={{ kind: 'supplier', orderId: order.id }} canIssue={!order.supplierId} />
+          </div>
+        </Card>
+      ) : null}
 
       <DeliveryCard
         receipts={receipts.data ?? []}
@@ -284,10 +309,19 @@ export function OrderDetailPage() {
         </Card>
       </div>
 
+      {auditorAccess && org ? (
+        <Card>
+          <CardHeader title="Order access" description="Auditors can read this order and its shared evidence. They do not join your organisation and cannot approve or edit records." />
+          <div className="p-5">
+            <InvitationSection orgId={org.id} scope={{ kind: 'auditor', orderId: order.id }} />
+          </div>
+        </Card>
+      ) : null}
+
       <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <Link to="/app/orders" className="-my-2 inline-flex items-center gap-1.5 self-start rounded py-2 text-[12.5px] font-medium text-ink-2 hover:text-ink">
+        <Link to={ordersPath} className="-my-2 inline-flex items-center gap-1.5 self-start rounded py-2 text-[12.5px] font-medium text-ink-2 hover:text-ink">
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Back to purchase orders
+          {org ? 'Back to purchase orders' : 'Back to shared orders'}
         </Link>
         <span className="min-w-0 font-mono text-[11.5px] break-all text-ink-3 sm:text-[12px]">Order ID {shortId(order.id, 12)}</span>
       </div>

@@ -1,6 +1,9 @@
 import type {
   ActivityRecord,
+  AuditOrder,
   ChainDiagnostics,
+  CreatedInvitation,
+  Invitation,
   InvoiceRecord,
   Me,
   Member,
@@ -167,6 +170,30 @@ export const claimInvitation = (input: { token: string; existingOrgId?: string; 
     method: 'POST',
     body: input
   });
+
+export type InvitationInput =
+  | { kind: 'supplier'; email: string; orderId?: string; hours?: number; sendEmail?: boolean }
+  | { kind: 'member'; email: string; role: Exclude<Role, 'owner'>; hours?: number; sendEmail?: boolean }
+  | { kind: 'auditor'; email: string; orderId: string; hours?: number; sendEmail?: boolean };
+
+export const listInvitations = (
+  orgId: string,
+  query?: { after?: string; limit?: number; status?: 'PENDING' | 'CLAIMED' | 'EXPIRED' | 'REVOKED' }
+) => api<Invitation[]>(`/organizations/${orgId}/invitations`, { query });
+
+export const createInvitation = (orgId: string, input: InvitationInput) =>
+  api<CreatedInvitation>(`/organizations/${orgId}/invitations`, { method: 'POST', body: input });
+
+export const reissueInvitation = (orgId: string, inviteId: string, input?: { hours?: number; sendEmail?: boolean }) =>
+  api<CreatedInvitation>(`/organizations/${orgId}/invitations/${inviteId}/reissue`, {
+    method: 'POST',
+    body: input ?? {}
+  });
+
+export const revokeInvitation = (orgId: string, inviteId: string) =>
+  api<{ id: string; revoked: true }>(`/organizations/${orgId}/invitations/${inviteId}/revoke`, { method: 'POST', body: {} });
+
+export const listAuditOrders = (query?: { after?: string; limit?: number }) => api<AuditOrder[]>('/audit-orders', { query });
 
 export const unlinkWallet = (walletId: string) => api<{ id: string; unlinked: boolean }>(`/wallets/${walletId}`, { method: 'DELETE' });
 

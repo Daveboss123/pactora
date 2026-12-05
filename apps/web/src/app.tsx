@@ -9,7 +9,8 @@ import { SetupPage } from '@/pages/setup';
 import { DashboardPage } from '@/pages/dashboard';
 import { OrdersPage } from '@/pages/orders';
 import { NewOrderPage } from '@/pages/new-order';
-import { OrderDetailPage } from '@/pages/order-detail';
+import { AuditOrderDetailPage, OrderDetailPage } from '@/pages/order-detail';
+import { AuditLayout, AuditOrdersPage } from '@/pages/audit';
 import { SuppliersPage } from '@/pages/suppliers';
 import { SettingsPage } from '@/pages/settings';
 import { NotFoundPage } from '@/pages/not-found';
@@ -67,6 +68,10 @@ export function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/invitations/accept" element={<InvitationPage />} />
+        <Route path="/audit" element={<AuditLayout />}>
+          <Route index element={<AuditOrdersPage />} />
+          <Route path="orders/:id" element={<AuditOrderDetailPage />} />
+        </Route>
         <Route path="/setup" element={<SetupPage />} />
         <Route path="/app" element={<WorkspaceLayout />}>
           <Route index element={<DashboardPage />} />

@@ -18,7 +18,7 @@ function authMessage(error: unknown) {
 function nextPath(search: URLSearchParams, state: unknown) {
   const fromState = (state as { from?: string } | null)?.from;
   const raw = search.get('next') ?? fromState ?? '/app';
-  return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/app';
+  return typeof raw === 'string' && /^\/(?![/\\])/.test(raw) ? raw : '/app';
 }
 
 export function AuthShell({
@@ -234,7 +234,7 @@ export function SignInPage() {
       footer={
         <>
           New to Pactora?{' '}
-          <Link to="/sign-up" className="inline-flex items-center py-2 font-medium text-primary hover:text-primary-strong">
+          <Link to="/sign-up" state={location.state} className="inline-flex items-center py-2 font-medium text-primary hover:text-primary-strong">
             Create an account
           </Link>
         </>
@@ -283,6 +283,7 @@ export function SignInPage() {
 
 export function SignUpPage() {
   useDocumentTitle('Create account');
+  const location = useLocation();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -320,7 +321,10 @@ export function SignUpPage() {
       <AuthShell title="Create your account" description="One more step before you can use the workspace.">
         <CheckEmail email={created} onBack={() => setCreated(null)} />
         <div className="mt-4 border-t border-line pt-4">
-          <Button variant="ghost" onClick={() => navigate('/sign-in')}>
+          {String((location.state as { from?: string } | null)?.from ?? '').startsWith('/invitations/accept#') ? (
+            <p className="mb-2 text-sm text-ink-2">Once verified, reopen your original invitation link to finish joining.</p>
+          ) : null}
+          <Button variant="ghost" onClick={() => navigate('/sign-in', { state: location.state })}>
             Go to sign in
           </Button>
         </div>
@@ -335,7 +339,7 @@ export function SignUpPage() {
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/sign-in" className="inline-flex items-center py-2 font-medium text-primary hover:text-primary-strong">
+          <Link to="/sign-in" state={location.state} className="inline-flex items-center py-2 font-medium text-primary hover:text-primary-strong">
             Sign in
           </Link>
         </>
