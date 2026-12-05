@@ -6,6 +6,8 @@ dist/
 !.env.onyx.example
 .local/
 .tools/
+screens/
+.playwright-mcp/
 coverage/
 *.log
 *.pem
