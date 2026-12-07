@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, FileText, Plus } from 'lucide-react';
 import { listOrders, listWorkQueue } from '@/lib/api';
+import { chainRegistered } from '@/lib/signing';
 import { plural, relativeTime } from '@/lib/format';
 import type { OrderSummary, WorkItem } from '@/lib/types';
 import { canCreateOrder, useWorkspace } from '@/components/app-shell';
@@ -99,7 +100,7 @@ export function DashboardPage() {
         </Notice>
       ) : null}
 
-      {!org.chain_key ? (
+      {!chainRegistered(org) ? (
         <Notice tone="info" title="Not registered on-chain yet">
           Draft orders can be prepared now. Registering the organisation's signing wallet is required before an approval can be signed
           and confirmed. Owners and admins manage this in Settings.

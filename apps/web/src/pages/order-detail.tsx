@@ -1,20 +1,19 @@
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, FileText, Landmark, ReceiptText, Scale } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { getOrder, listActivity, listInvoices, listReceipts, listReconciliations } from '@/lib/api';
 import { formatDate, formatDateTime, formatMoney, formatQuantity, relativeTime, shortId, truncateMiddle } from '@/lib/format';
-import type { ActivityRecord, InvoiceRecord, OrderDetail, Organization, ReceiptRecord, ReconciliationRecord, Terms } from '@/lib/types';
+import { orderActor } from '@/lib/order-operations';
+import type { ActivityRecord, Me, OrderDetail, Organization, Terms } from '@/lib/types';
 import { canCreateOrder, canManage, useWorkspace } from '@/components/app-shell';
+import { DeliveryWork } from '@/components/delivery-work';
+import { Disputes } from '@/components/disputes';
+import { AuditorGrants } from '@/components/auditor-grants';
 import { InvitationSection } from '@/components/invitations';
-import { Details, Detail, ErrorPanel, Notice, PageHeader, Skeleton, useDocumentTitle } from '@/components/states';
-import {
-  AgreementBadge,
-  FulfillmentBadge,
-  ReconciliationBadge,
-  agreementStatus,
-  fulfillmentStatus,
-  reconciliationStatus
-} from '@/components/status';
+import { InvoiceWork } from '@/components/invoice-work';
+import { OrderSigning } from '@/components/order-signing';
+import { ErrorPanel, Notice, PageHeader, Skeleton, useDocumentTitle } from '@/components/states';
+import { AgreementBadge, agreementStatus, fulfillmentStatus, reconciliationStatus } from '@/components/status';
 import { Badge, Card, CardHeader, CopyButton, Mono, TableShell, Td, Th, Tr } from '@/components/ui';
 
 const actionLabels: Record<string, string> = {
@@ -49,8 +48,8 @@ function actionLabel(action: string) {
 
 export function OrderDetailPage() {
   const { id = '' } = useParams();
-  const { org } = useWorkspace();
-  return <OrderRecord key={`${org.id}:${org.role}:${id}`} id={id} org={org} />;
+  const { org, me } = useWorkspace();
+  return <OrderRecord key={`${org.id}:${org.role}:${id}`} id={id} org={org} me={me} />;
 }
 
 export function AuditOrderDetailPage() {
@@ -58,7 +57,7 @@ export function AuditOrderDetailPage() {
   return <OrderRecord key={id} id={id} />;
 }
 
-function OrderRecord({ id, org }: { id: string; org?: Organization }) {
+function OrderRecord({ id, org, me }: { id: string; org?: Organization; me?: Me }) {
   const ordersPath = org ? '/app/orders' : '/audit';
   const ordersLabel = org ? 'Purchase orders' : 'Orders shared with you';
   const orderQuery = useQuery({ queryKey: ['order', org?.id ?? 'audit', id], queryFn: () => getOrder(id, org?.id), enabled: Boolean(id) });
@@ -109,7 +108,7 @@ function OrderRecord({ id, org }: { id: string; org?: Organization }) {
 
   const side = org?.id === order.buyerId ? 'Buying' : org?.id === order.supplierId ? 'Selling' : 'Read-only';
   const currentTerms = order.terms?.body ?? null;
-  const termsCurrency = currentTerms?.currency ?? order.draft?.currency ?? org?.profile.currency ?? 'USD';
+  const actor = orderActor(order, org);
   const supplierAccess = org && side === 'Buying' && order.agreement === 'DRAFT' && canCreateOrder(org);
   const auditorAccess = org && side !== 'Read-only' && order.agreement !== 'DRAFT' && canManage(org.role);
 
@@ -164,7 +163,7 @@ function OrderRecord({ id, org }: { id: string; org?: Organization }) {
         </dl>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-5 py-3">
           <span className="text-[12px] text-ink-3">Order record</span>
-          {order.chainKey ? (
+          {order.chainKey && order.agreement !== 'DRAFT' ? (
             <>
               <Mono title={order.chainKey}>{truncateMiddle(order.chainKey, 18, 8)}</Mono>
               <CopyButton value={order.chainKey} label="Copy order record key" />
@@ -206,9 +205,9 @@ function OrderRecord({ id, org }: { id: string; org?: Organization }) {
       ) : order.terms ? (
         <Card>
           <CardHeader
-            title="Accepted terms"
-            description="The version both organisations accepted. Later changes create a new version instead of overwriting this one."
-            actions={<Badge tone="success">Version {order.terms.version}</Badge>}
+            title={order.agreement === 'PENDING_SUPPLIER' || order.agreement === 'DECLINED' ? 'Offered terms' : 'Current terms'}
+            description={order.agreement === 'PENDING_SUPPLIER' ? 'The buyer shared these terms. Review them before accepting or declining the offer.' : 'This version is kept in the order history. Later changes create a new version.'}
+            actions={<Badge tone="neutral">Version {order.terms.version}</Badge>}
           />
           <div className="p-5">
             <CommitmentRow label="Commitment" value={`Terms v${order.terms.version}`} commitment={order.terms.commitment} />
@@ -239,29 +238,43 @@ function OrderRecord({ id, org }: { id: string; org?: Organization }) {
         </Card>
       ) : null}
 
-      <DeliveryCard
+      {org && me ? <OrderSigning order={order} org={org} me={me} /> : null}
+
+      <DeliveryWork
+        order={order}
+        actor={actor}
+        me={me}
         receipts={receipts.data ?? []}
         loading={receipts.isPending && hasTerms}
         error={receipts.isError ? receipts.error : null}
         onRetry={() => void receipts.refetch()}
-        enabled={hasTerms}
       />
 
-      <InvoiceCard
+      <InvoiceWork
+        order={order}
+        actor={actor}
+        receipts={receipts.data ?? []}
+        invoices={{
+          rows: invoices.data ?? [],
+          loading: invoices.isPending && hasTerms,
+          error: invoices.isError ? invoices.error : null,
+          retry: () => void invoices.refetch()
+        }}
+        checks={{
+          rows: reconciliations.data ?? [],
+          loading: reconciliations.isPending && hasTerms,
+          error: reconciliations.isError ? reconciliations.error : null,
+          retry: () => void reconciliations.refetch()
+        }}
+      />
+
+      <Disputes
+        order={order}
+        actor={actor}
+        me={me}
+        receipts={receipts.data ?? []}
         invoices={invoices.data ?? []}
-        loading={invoices.isPending && hasTerms}
-        error={invoices.isError ? invoices.error : null}
-        onRetry={() => void invoices.refetch()}
-        enabled={hasTerms}
-      />
-
-      <ReconciliationCard
-        rows={reconciliations.data ?? []}
-        loading={reconciliations.isPending && hasTerms}
-        error={reconciliations.isError ? reconciliations.error : null}
-        onRetry={() => void reconciliations.refetch()}
-        enabled={hasTerms}
-        currency={termsCurrency}
+        checks={reconciliations.data ?? []}
       />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -312,8 +325,9 @@ function OrderRecord({ id, org }: { id: string; org?: Organization }) {
       {auditorAccess && org ? (
         <Card>
           <CardHeader title="Order access" description="Auditors can read this order and its shared evidence. They do not join your organisation and cannot approve or edit records." />
-          <div className="p-5">
+          <div className="flex flex-col gap-4 p-5">
             <InvitationSection orgId={org.id} scope={{ kind: 'auditor', orderId: order.id }} />
+            <AuditorGrants orderId={order.id} orgId={org.id} />
           </div>
         </Card>
       ) : null}
@@ -438,261 +452,6 @@ function TermsTable({ terms }: { terms: Terms }) {
         ) : null}
       </div>
     </div>
-  );
-}
-
-function DeliveryCard({
-  receipts,
-  loading,
-  error,
-  onRetry,
-  enabled
-}: {
-  receipts: ReceiptRecord[];
-  loading: boolean;
-  error: unknown;
-  onRetry: () => void;
-  enabled: boolean;
-}) {
-  return (
-    <Card>
-      <CardHeader
-        title="Deliveries"
-        description="Delivery records confirmed against this order. A shipment notice alone does not count as received."
-        actions={
-          <span className="hidden size-8 items-center justify-center rounded-md border border-line bg-surface-2 text-ink-2 sm:flex" aria-hidden="true">
-            <ReceiptText className="size-4" />
-          </span>
-        }
-      />
-      {!enabled ? (
-        <p className="px-5 py-6 text-sm text-ink-2">Delivery records appear after the terms are accepted.</p>
-      ) : loading ? (
-        <div className="space-y-3 p-5">
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-4 w-1/2" />
-        </div>
-      ) : error ? (
-        <div className="p-5">
-          <ErrorPanel error={error} onRetry={onRetry} />
-        </div>
-      ) : receipts.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-ink-2">
-          No delivery has been recorded. The buyer's receiving team records accepted, damaged and rejected quantities line by line.
-        </p>
-      ) : (
-        <>
-          <TableShell label="Recorded deliveries" className="rounded-none border-0 border-t border-line">
-            <thead>
-              <tr>
-                <Th>Reference</Th>
-                <Th>Delivery date</Th>
-                <Th numeric>Lines</Th>
-                <Th>State</Th>
-                <Th className="text-right">Record</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {receipts.map((receipt) => (
-                <Tr key={receipt.id}>
-                  <Td className="font-medium">{receipt.body.reference}</Td>
-                  <Td className="text-[12.5px] whitespace-nowrap text-ink-2">{formatDate(receipt.body.date)}</Td>
-                  <Td numeric>{receipt.body.lines.length}</Td>
-                  <Td>
-                    {receipt.contest_id ? (
-                      <Badge tone="danger">Contested</Badge>
-                    ) : receipt.acknowledged_by ? (
-                      <Badge tone="success">Acknowledged</Badge>
-                    ) : (
-                      <Badge tone="warning">Not acknowledged</Badge>
-                    )}
-                  </Td>
-                  <Td className="text-right">
-                    <Mono title={receipt.digest}>{shortId(receipt.digest, 10)}</Mono>
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </TableShell>
-          <div className="px-5 py-3">
-            {receipts.map((receipt) => (
-              <div key={receipt.id} className="border-t border-line py-3 first:border-0 first:pt-0 last:pb-0">
-                <p className="text-[12px] font-medium text-ink-2">{receipt.body.reference} · accepted quantities</p>
-                <dl className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1.5 text-[12.5px]">
-                  {receipt.body.lines.map((line) => (
-                    <div key={line.sku} className="flex items-baseline gap-1.5">
-                      <dt className="font-mono text-[11.5px] text-ink-3">{line.sku}</dt>
-                      <dd className="text-ink">
-                        {formatQuantity(line.accepted)} {line.unit}
-                        {line.damaged !== '0' ? <span className="ml-1 text-danger">{formatQuantity(line.damaged)} damaged</span> : null}
-                        {line.rejected !== '0' ? <span className="ml-1 text-danger">{formatQuantity(line.rejected)} rejected</span> : null}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </Card>
-  );
-}
-
-function InvoiceCard({
-  invoices,
-  loading,
-  error,
-  onRetry,
-  enabled
-}: {
-  invoices: InvoiceRecord[];
-  loading: boolean;
-  error: unknown;
-  onRetry: () => void;
-  enabled: boolean;
-}) {
-  return (
-    <Card>
-      <CardHeader
-        title="Invoices"
-        description="Immutable invoice versions recorded by the buyer. A correction creates a new version and keeps the old one."
-        actions={
-          <span className="hidden size-8 items-center justify-center rounded-md border border-line bg-surface-2 text-ink-2 sm:flex" aria-hidden="true">
-            <Landmark className="size-4" />
-          </span>
-        }
-      />
-      {!enabled ? (
-        <p className="px-5 py-6 text-sm text-ink-2">Invoices are recorded after the terms are accepted.</p>
-      ) : loading ? (
-        <div className="space-y-3 p-5">
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-4 w-1/2" />
-        </div>
-      ) : error ? (
-        <div className="p-5">
-          <ErrorPanel error={error} onRetry={onRetry} />
-        </div>
-      ) : invoices.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-ink-2">No invoice has been recorded yet.</p>
-      ) : (
-        <TableShell label="Recorded invoices" className="rounded-none border-0 border-t border-line">
-          <thead>
-            <tr>
-              <Th>Invoice</Th>
-              <Th>Invoice date</Th>
-              <Th numeric>Total</Th>
-              <Th>State</Th>
-              <Th className="text-right">Version</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoices.map((invoice) => (
-              <Tr key={invoice.id}>
-                <Td className="font-medium">{invoice.body.number}</Td>
-                <Td className="text-[12.5px] whitespace-nowrap text-ink-2">{formatDate(invoice.body.date)}</Td>
-                <Td numeric className="font-medium">
-                  {formatMoney(invoice.body.totalMinor, invoice.body.currency)}
-                </Td>
-                <Td>
-                  {invoice.current ? <Badge tone="success">Current</Badge> : <Badge tone="neutral">Superseded</Badge>}
-                </Td>
-                <Td numeric className="text-[12.5px] text-ink-2">
-                  v{invoice.version}
-                </Td>
-              </Tr>
-            ))}
-          </tbody>
-        </TableShell>
-      )}
-    </Card>
-  );
-}
-
-function ReconciliationCard({
-  rows,
-  loading,
-  error,
-  onRetry,
-  enabled,
-  currency
-}: {
-  rows: ReconciliationRecord[];
-  loading: boolean;
-  error: unknown;
-  onRetry: () => void;
-  enabled: boolean;
-  currency: string;
-}) {
-  return (
-    <Card>
-      <CardHeader
-        title="Invoice checks"
-        description="A deterministic comparison of accepted terms, received quantities and one invoice version. A check is not an accounting opinion."
-        actions={
-          <span className="hidden size-8 items-center justify-center rounded-md border border-line bg-surface-2 text-ink-2 sm:flex" aria-hidden="true">
-            <Scale className="size-4" />
-          </span>
-        }
-      />
-      {!enabled ? (
-        <p className="px-5 py-6 text-sm text-ink-2">Invoice checks appear after an invoice is compared to the accepted terms.</p>
-      ) : loading ? (
-        <div className="space-y-3 p-5">
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-4 w-1/2" />
-        </div>
-      ) : error ? (
-        <div className="p-5">
-          <ErrorPanel error={error} onRetry={onRetry} />
-        </div>
-      ) : rows.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-ink-2">
-          No invoice has been checked yet. The buyer's finance team runs the comparison and can export the reviewed result.
-        </p>
-      ) : (
-        <TableShell label="Invoice checks" className="rounded-none border-0 border-t border-line">
-          <thead>
-            <tr>
-              <Th>Result</Th>
-              <Th numeric>Issues</Th>
-              <Th>Reviewed</Th>
-              <Th>Invoice basis</Th>
-              <Th className="text-right">Recorded</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const issues = row.result?.issues ?? [];
-              const types = [...new Set(issues.map((issue) => issue.type))];
-              return (
-                <Tr key={row.id}>
-                  <Td>
-                    <ReconciliationBadge value={row.result?.status === 'MATCHED' ? 'MATCHED' : 'MISMATCH_FOUND'} />
-                  </Td>
-                  <Td numeric>{issues.length}</Td>
-                  <Td>{row.reviewed ? <Badge tone="success">Reviewed</Badge> : <Badge tone="neutral">Not reviewed</Badge>}</Td>
-                  <Td className="text-[12.5px] text-ink-2">
-                    {row.invoice_basis?.length ? `${row.invoice_basis.length} invoice version${row.invoice_basis.length === 1 ? '' : 's'}` : '—'}
-                    {types.length ? <span className="block text-[11.5px] text-ink-3">{types.join(', ').toLowerCase()}</span> : null}
-                  </Td>
-                  <Td numeric className="text-[12.5px] whitespace-nowrap text-ink-2">
-                    <span title={formatDateTime(row.created_at)}>{relativeTime(row.created_at)}</span>
-                  </Td>
-                </Tr>
-              );
-            })}
-          </tbody>
-        </TableShell>
-      )}
-      {rows.length ? (
-        <p className="px-5 py-3 text-[11.5px] leading-5 text-ink-3">
-          Amounts in invoice checks use the invoice currency ({currency}). Open the reviewed comparison through the API export for exact
-          expected and observed values.
-        </p>
-      ) : null}
-    </Card>
   );
 }
 

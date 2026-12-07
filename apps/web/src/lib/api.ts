@@ -67,7 +67,9 @@ function errorFrom(response: Response, body: unknown) {
   const envelope = (body as { error?: { code?: string; message?: string; requestId?: string; issues?: FieldIssue[] } } | null)?.error;
   const provider = body as { code?: string; message?: string } | null;
   const code = envelope?.code ?? provider?.code ?? `HTTP_${response.status}`;
-  const message = envelope?.message ?? provider?.message ?? 'The request could not be completed. Please try again.';
+  const message = response.status === 429
+    ? 'Too many requests were sent in a short time. Wait a moment, then try again.'
+    : envelope?.message ?? provider?.message ?? 'The request could not be completed. Please try again.';
   return new ApiError(response.status, code, message, envelope?.requestId, envelope?.issues ?? []);
 }
 
@@ -76,16 +78,21 @@ export type ApiRequest = {
   body?: unknown;
   query?: Query;
   signal?: AbortSignal;
+  idempotencyKey?: string;
 };
 
 /** Calls a JSON API route and unwraps `{ data }`. Throws `ApiError` on failure. */
 export async function api<T>(path: string, request: ApiRequest = {}): Promise<T> {
-  const { method = 'GET', body, query, signal } = request;
+  const { method = 'GET', body, query, signal, idempotencyKey } = request;
   const response = await fetch(`${BASE}${path}${queryString(query)}`, {
     method,
     signal,
     credentials: 'same-origin',
-    headers: body === undefined ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': 'application/json' },
+    headers: {
+      accept: 'application/json',
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {})
+    },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
   const payload = await readBody(response);
@@ -195,7 +202,15 @@ export const revokeInvitation = (orgId: string, inviteId: string) =>
 
 export const listAuditOrders = (query?: { after?: string; limit?: number }) => api<AuditOrder[]>('/audit-orders', { query });
 
-export const unlinkWallet = (walletId: string) => api<{ id: string; unlinked: boolean }>(`/wallets/${walletId}`, { method: 'DELETE' });
+export type OrderAuditor = { user_id: string; active: boolean };
+
+export const listOrderAuditors = (orderId: string, orgId: string) =>
+  api<OrderAuditor[]>(`/purchase-orders/${orderId}/auditors`, { query: { orgId } });
+
+export const revokeOrderAuditor = (orderId: string, userId: string, orgId: string) =>
+  api<{ userId: string; active: false }>(`/purchase-orders/${orderId}/auditors/${userId}`, { method: 'DELETE', body: { orgId } });
+
+export const unlinkWallet = (walletId: string) => api<{ id: string; active: false }>(`/wallets/${walletId}`, { method: 'DELETE' });
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;

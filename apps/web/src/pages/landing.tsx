@@ -10,6 +10,7 @@ const nav = [
   { href: '#product', label: 'Product' },
   { href: '#how-it-works', label: 'How it works' },
   { href: '#verification', label: 'Verification' },
+  { href: '/demo', label: 'Demo' },
   { href: '#faq', label: 'FAQ' }
 ];
 
@@ -31,15 +32,25 @@ export function LandingPage() {
             <span className="text-[15px] font-semibold tracking-[-0.015em] text-ink">Pactora</span>
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Sections">
-            {nav.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
-              >
-                {item.label}
-              </a>
-            ))}
+            {nav.map((item) =>
+              item.href.startsWith('/') ? (
+                <Link
+                  key={item.href}
+                  to={item.href}
+                  className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+                >
+                  {item.label}
+                </a>
+              )
+            )}
           </nav>
           <div className="ml-auto hidden items-center gap-2 md:flex">
             <Link to="/sign-in" className="rounded-md px-3 py-2 text-[13px] font-medium text-ink-2 hover:text-ink">
@@ -65,16 +76,27 @@ export function LandingPage() {
         {open ? (
           <div className="border-t border-line bg-surface px-5 py-4 md:hidden">
             <nav className="flex flex-col" aria-label="Sections">
-              {nav.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setOpen(false)}
-                  className="rounded-md px-2 py-2.5 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
-                >
-                  {item.label}
-                </a>
-              ))}
+              {nav.map((item) =>
+                item.href.startsWith('/') ? (
+                  <Link
+                    key={item.href}
+                    to={item.href}
+                    onClick={() => setOpen(false)}
+                    className="rounded-md px-2 py-2.5 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
+                  >
+                    {item.label}
+                  </Link>
+                ) : (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setOpen(false)}
+                    className="rounded-md px-2 py-2.5 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
+                  >
+                    {item.label}
+                  </a>
+                )
+              )}
             </nav>
             <div className="mt-3 flex flex-col gap-2 border-t border-line pt-4">
               <Link
@@ -420,6 +442,9 @@ export function LandingPage() {
             <a href="#faq" className="inline-flex items-center py-2 hover:text-ink-2">
               FAQ
             </a>
+            <Link to="/demo" className="inline-flex items-center py-2 hover:text-ink-2">
+              Demo
+            </Link>
             <Link to="/sign-in" className="inline-flex items-center py-2 hover:text-ink-2">
               Sign in
             </Link>

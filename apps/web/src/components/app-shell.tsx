@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { isUnauthorised, listAuditOrders, listOrganizations, me } from '@/lib/api';
 import { signOut } from '@/lib/auth';
+import { chainRegistered } from '@/lib/signing';
 import type { Me, Organization } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Badge, Button, MenuItem, MenuLabel, MenuSeparator, Popover, Spinner } from './ui';
@@ -582,6 +583,7 @@ function MobileDrawer({
 }
 
 function TopBar({ org, onOpenDrawer }: { org: Organization; onOpenDrawer: () => void }) {
+  const registered = chainRegistered(org);
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-surface px-4 lg:h-12 lg:px-8">
       <Button variant="ghost" size="sm" className="-ml-2 h-10 w-10 px-0 lg:hidden" onClick={onOpenDrawer} aria-label="Open navigation">
@@ -604,13 +606,13 @@ function TopBar({ org, onOpenDrawer }: { org: Organization; onOpenDrawer: () => 
           to="/app/settings"
           className={cn(
             'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11.5px] font-medium transition-colors',
-            org.chain_key ? 'text-success hover:bg-success-soft' : 'text-warning hover:bg-warning-soft'
+            registered ? 'text-success hover:bg-success-soft' : 'text-warning hover:bg-warning-soft'
           )}
-          title={org.chain_key ? 'This organisation has a registered on-chain identity' : 'This organisation is not registered on-chain yet'}
+          title={registered ? 'This organisation has a registered on-chain identity' : 'This organisation is not registered on-chain yet'}
         >
-          <span className={cn('size-1.5 rounded-full', org.chain_key ? 'bg-success' : 'bg-warning')} aria-hidden="true" />
-          <span className="hidden sm:inline">{org.chain_key ? 'Registered on-chain' : 'Not registered on-chain'}</span>
-          <span className="sm:hidden">{org.chain_key ? 'Registered' : 'Not registered'}</span>
+          <span className={cn('size-1.5 rounded-full', registered ? 'bg-success' : 'bg-warning')} aria-hidden="true" />
+          <span className="hidden sm:inline">{registered ? 'Registered on-chain' : 'Not registered on-chain'}</span>
+          <span className="sm:hidden">{registered ? 'Registered' : 'Not registered'}</span>
         </Link>
       </div>
     </header>

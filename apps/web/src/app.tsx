@@ -1,19 +1,30 @@
-import { Component, useEffect } from 'react';
+import { Component, lazy, Suspense, useEffect } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { WorkspaceLayout } from '@/components/app-shell';
 import { LandingPage } from '@/pages/landing';
+import { DemoPage } from '@/pages/demo';
 import { ForgotPasswordPage, ResetPasswordPage, SignInPage, SignUpPage } from '@/pages/auth';
 import { InvitationPage } from '@/pages/invitation';
 import { SetupPage } from '@/pages/setup';
 import { DashboardPage } from '@/pages/dashboard';
 import { OrdersPage } from '@/pages/orders';
 import { NewOrderPage } from '@/pages/new-order';
-import { AuditOrderDetailPage, OrderDetailPage } from '@/pages/order-detail';
 import { AuditLayout, AuditOrdersPage } from '@/pages/audit';
 import { SuppliersPage } from '@/pages/suppliers';
-import { SettingsPage } from '@/pages/settings';
 import { NotFoundPage } from '@/pages/not-found';
+
+const loadOrder = () => import('@/pages/order-detail');
+const loadSigning = () => import('@/pages/signing');
+const OrderDetailPage = lazy(() => loadOrder().then((module) => ({ default: module.OrderDetailPage })));
+const AuditOrderDetailPage = lazy(() => loadOrder().then((module) => ({ default: module.AuditOrderDetailPage })));
+const SettingsPage = lazy(() => import('@/pages/settings').then((module) => ({ default: module.SettingsPage })));
+const SigningHistoryPage = lazy(() => loadSigning().then((module) => ({ default: module.SigningHistoryPage })));
+const SigningReviewPage = lazy(() => loadSigning().then((module) => ({ default: module.SigningReviewPage })));
+
+const deferred = (element: ReactNode) => (
+  <Suspense fallback={<p role="status" className="py-6 text-sm text-ink-2">Loading page…</p>}>{element}</Suspense>
+);
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -63,6 +74,7 @@ export function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/demo" element={<DemoPage />} />
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/sign-up" element={<SignUpPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -70,16 +82,18 @@ export function App() {
         <Route path="/invitations/accept" element={<InvitationPage />} />
         <Route path="/audit" element={<AuditLayout />}>
           <Route index element={<AuditOrdersPage />} />
-          <Route path="orders/:id" element={<AuditOrderDetailPage />} />
+          <Route path="orders/:id" element={deferred(<AuditOrderDetailPage />)} />
         </Route>
         <Route path="/setup" element={<SetupPage />} />
         <Route path="/app" element={<WorkspaceLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="orders/new" element={<NewOrderPage />} />
-          <Route path="orders/:id" element={<OrderDetailPage />} />
+          <Route path="orders/:id" element={deferred(<OrderDetailPage />)} />
           <Route path="suppliers" element={<SuppliersPage />} />
-          <Route path="settings" element={<SettingsPage />} />
+          <Route path="settings" element={deferred(<SettingsPage />)} />
+          <Route path="signing" element={deferred(<SigningHistoryPage />)} />
+          <Route path="signing/:id" element={deferred(<SigningReviewPage />)} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

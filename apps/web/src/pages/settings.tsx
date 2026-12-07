@@ -2,9 +2,10 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, ShieldCheck, Wallet } from 'lucide-react';
-import { chainDiagnostics, errorMessage, listMembers, updateMember, updateOrganization } from '@/lib/api';
+import { chainDiagnostics, errorMessage, getOrganization, listMembers, updateMember, updateOrganization } from '@/lib/api';
 import { updateName } from '@/lib/auth';
 import { formatDate, formatDateTime, relativeTime, shortId, truncateMiddle } from '@/lib/format';
+import { chainRegistered } from '@/lib/signing';
 import type { Member, Me, Organization, Role } from '@/lib/types';
 import { canManage, useWorkspace } from '@/components/app-shell';
 import { InvitationSection, teamInviteRoles } from '@/components/invitations';
@@ -13,10 +14,19 @@ import { IntentBadge, modeLabels, roleLabels } from '@/components/status';
 import { Badge, Button, Card, CardHeader, CopyButton, Field, Input, Mono, Select } from '@/components/ui';
 import { OrganisationFields, draftFromProfile, toProfile, validateProfile } from '@/components/org-fields';
 import type { ProfileDraft } from '@/components/org-fields';
+import { RegistrationControls, SignatoriesSection, UnlinkWalletControl, WalletLinkControls } from '@/components/wallet-settings';
+import { OwnershipSection } from '@/components/ownership';
 
 export function SettingsPage() {
   const { org, me } = useWorkspace();
   useDocumentTitle('Settings');
+  // The workspace list omits ownership bindings, so the detailed record supplies them.
+  const detailed = useQuery({
+    queryKey: ['organization', org.id],
+    queryFn: () => getOrganization(org.id),
+    enabled: !org.scoped_order_id
+  });
+  const ownershipOrg = detailed.data ?? org;
 
   return (
     <div className="flex flex-col gap-6">
@@ -39,11 +49,14 @@ export function SettingsPage() {
         <div className="flex flex-col gap-6">
           <OrganisationSection key={`org-${org.id}`} org={org} />
           {canManage(org.role) && !org.scoped_order_id ? <TeamSection key={`team-${org.id}-${org.role}`} org={org} me={me} /> : null}
+          {canManage(org.role) && !org.scoped_order_id && chainRegistered(org) ? <SignatoriesSection key={`signers-${org.id}-${org.role}`} org={org} me={me} /> : null}
+          {org.role === 'owner' && !org.scoped_order_id && chainRegistered(org) ? <OwnershipSection key={`owner-${org.id}`} org={ownershipOrg} me={me} /> : null}
+          {org.role !== 'owner' && ownershipOrg.next_owner_binding_id && !org.scoped_order_id && chainRegistered(org) ? <OwnershipSection key={`owner-accept-${org.id}`} org={ownershipOrg} me={me} /> : null}
         </div>
         <div className="flex flex-col gap-6">
           <AccountSection key={`account-${me.id}`} me={me} />
           <WalletSection me={me} />
-          <ChainSection key={`chain-${org.id}`} org={org} />
+          <ChainSection key={`chain-${org.id}`} org={org} me={me} />
         </div>
       </div>
     </div>
@@ -190,16 +203,15 @@ function AccountSection({ me }: { me: Me }) {
 function WalletSection({ me }: { me: Me }) {
   return (
     <Card>
-      <CardHeader title="Signing wallets" description="Wallets authorised to act for you. Pactora never stores a private key." />
-      <div className="p-5">
+      <CardHeader title="Signing wallets" description="Wallets linked to your account. Pactora never stores a private key." />
+      <div className="flex flex-col gap-4 p-5">
         {me.wallets.length === 0 ? (
           <div className="flex gap-3">
             <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-ink-2" aria-hidden="true">
               <Wallet className="size-4" />
             </span>
             <p className="text-[13px] leading-5 text-ink-2">
-              No wallet is linked to this account yet. When the organisation sets up signing, an owner or admin authorises the wallet a
-              member will use. The key stays with that member.
+              No wallet is linked to this account yet. Link a wallet to prove you control it before requesting signing authority.
             </p>
           </div>
         ) : (
@@ -214,15 +226,12 @@ function WalletSection({ me }: { me: Me }) {
                 </div>
                 {wallet.active ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Inactive</Badge>}
                 <CopyButton value={wallet.address} label="Copy wallet address" />
+                <UnlinkWalletControl wallet={wallet} />
               </li>
             ))}
           </ul>
         )}
-        {me.wallets.length ? (
-          <p className="mt-3 border-t border-line pt-3 text-[11.5px] leading-5 text-ink-3">
-            Wallet authority is managed through signed organisation actions. Removing a membership does not rewrite an old signature.
-          </p>
-        ) : null}
+        <WalletLinkControls me={me} />
       </div>
     </Card>
   );
@@ -362,8 +371,9 @@ function TeamSection({ org, me }: { org: Organization; me: Me }) {
   );
 }
 
-function ChainSection({ org }: { org: Organization }) {
+function ChainSection({ org, me }: { org: Organization; me: Me }) {
   const manage = canManage(org.role);
+  const registered = chainRegistered(org);
   const diagnostics = useQuery({
     queryKey: ['chain-diagnostics', org.id],
     queryFn: () => chainDiagnostics(org.id),
@@ -376,10 +386,10 @@ function ChainSection({ org }: { org: Organization }) {
       <div className="p-5">
         <Details>
           <Detail label="Registration">
-            {org.chain_key ? <Badge tone="success">Registered</Badge> : <Badge tone="warning">Not registered</Badge>}
+            {registered ? <Badge tone="success">Registered</Badge> : <Badge tone="warning">Not registered</Badge>}
           </Detail>
           <Detail label="Chain revision">{org.chain_revision}</Detail>
-          {org.chain_key ? (
+          {registered && org.chain_key ? (
             <Detail label="Chain key">
               <span className="flex items-center gap-1">
                 <Mono title={org.chain_key} className="break-all">
@@ -399,12 +409,13 @@ function ChainSection({ org }: { org: Organization }) {
           ) : null}
         </Details>
 
-        {!org.chain_key ? (
+        {!registered ? (
           <p className="mt-3 border-t border-line pt-3 text-[11.5px] leading-5 text-ink-2">
-            Registering the organisation requires a wallet signature from an authorised member. Until then, orders can be drafted but
+            Registering the organisation requires a wallet signature from its owner. Until then, orders can be drafted but
             approvals cannot be recorded on-chain.
           </p>
         ) : null}
+        <RegistrationControls org={org} me={me} />
 
         {manage ? (
           <div className="mt-4 border-t border-line pt-4">

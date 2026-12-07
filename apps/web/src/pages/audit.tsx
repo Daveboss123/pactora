@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { isUnauthorised, listAuditOrders, me } from '@/lib/api';
+import { isUnauthorised, listAuditOrders, listOrganizations, me } from '@/lib/api';
 import { signOut } from '@/lib/auth';
 import { BrandMark } from '@/components/app-shell';
 import { ErrorPanel, FormError, PageHeader, useDocumentTitle } from '@/components/states';
@@ -56,6 +56,7 @@ export function AuditLayout() {
 
 export function AuditOrdersPage() {
   useDocumentTitle('Orders shared with you');
+  const ownOrganizations = useQuery({ queryKey: ['organizations'], queryFn: listOrganizations });
   const orders = useInfiniteQuery({
     queryKey: ['audit-orders', 'list'],
     queryFn: ({ pageParam }) => listAuditOrders({ after: pageParam, limit: 30 }),
@@ -87,7 +88,7 @@ export function AuditOrdersPage() {
       )}
       {orders.hasNextPage ? <Button className="self-start" loading={orders.isFetchingNextPage} disabled={orders.isFetching} onClick={() => void orders.fetchNextPage()}>Load more orders</Button> : null}
       {orders.isFetchNextPageError ? <FormError>Couldn’t load more orders. Try again.</FormError> : null}
-      <Link to="/app" className="inline-flex min-h-11 items-center self-start rounded-md text-sm font-medium text-primary hover:text-primary-strong">Go to workspace</Link>
+      {ownOrganizations.data?.length ? <Link to="/app" className="inline-flex min-h-11 items-center self-start rounded-md text-sm font-medium text-primary hover:text-primary-strong">Go to workspace</Link> : null}
     </div>
   );
 }
