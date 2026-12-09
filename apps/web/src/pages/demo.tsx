@@ -122,7 +122,7 @@ export function DemoPage() {
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-line bg-canvas/95">
+      <header className="sticky top-0 z-40 border-b border-line bg-canvas">
         <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center gap-4 px-5 sm:px-8">
           <Link to="/" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora home">
             <BrandLogo />

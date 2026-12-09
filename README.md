@@ -2,7 +2,30 @@
 
 Pactora gives buyers and suppliers one shared record from purchase offer through invoice reconciliation. Gno enforces which wallet can authorise each shared state transition. Commercial terms, quantities, identities and evidence stay in the private application workspace. A signature proves who made a statement, not whether the underlying delivery or invoice is true.
 
-**Core browser workflow verified on Onyx; independent-account and hosted QA are still open.** The [blueprint](docs/PRODUCT_BLUEPRINT.md) is the source of truth. Gates 5 and 6 are recorded in the [backend acceptance report](docs/BACKEND_ACCEPTANCE_REPORT.md). The web client uses the frozen API; the [Onyx browser results](docs/ONYX_BROWSER_RESULTS.md) show 14 confirmed order actions through closure. For the remaining quality checks and submission work, see the [release roadmap](docs/RELEASE_ROADMAP.md). No payments, escrow or customer wallet custody are included.
+**Core browser workflow verified on Onyx; independent-account and full hosted QA are still open.** The [blueprint](docs/PRODUCT_BLUEPRINT.md) is the source of truth. Gates 5 and 6 are recorded in the [backend acceptance report](docs/BACKEND_ACCEPTANCE_REPORT.md). The web client uses the frozen API; the [Onyx browser results](docs/ONYX_BROWSER_RESULTS.md) show 14 confirmed order actions through closure. For the remaining quality checks and submission work, see the [release roadmap](docs/RELEASE_ROADMAP.md). No payments, escrow or customer wallet custody are included.
+
+## Judge quick look
+
+- **Live read-only preview:** <https://pactora-eight.vercel.app> — the landing page and guided walkthrough, with no account, API or wallet needed.
+- **Walkthrough:** <https://pactora-eight.vercel.app/demo> — follow one purchase order from agreed terms to a signed closure, then inspect evidence from a separate Onyx run.
+- **Deployed realm:** <https://onyx.testnets.gno.land/r/g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8/pactora>
+- **Verified testnet evidence:** [14 confirmed actions](docs/ONYX_BROWSER_RESULTS.md), closing at Onyx block `1713543`.
+- **Submission notes:** [what is ready and what is still required](docs/COMPETITION_SUBMISSION.md).
+
+| Landing page | Guided walkthrough | Onyx evidence |
+| --- | --- | --- |
+| ![Landing page](docs/screenshots/landing-hero.png) | ![Guided walkthrough](docs/screenshots/walkthrough.png) | ![Confirmed Onyx actions](docs/screenshots/onyx-evidence.png) |
+
+The public preview is deliberately read-only: it does not publish the private API, create accounts or imply wallet signing works there. Run the full product locally with the steps below.
+
+## Why this is a Gno build
+
+- The **[Pactora realm](contracts/gno/realm)** is the authority for shared order state: it enforces signer roles, organisation membership, revisions, deadlines, delivery decisions, dispute responses and two-party closure. The frontend cannot advance an order on its own.
+- **Wallet-authorised actions:** each approval is an exact Adena-signed realm call. Pactora never holds customer keys, signs for a party, or moves purchase payments.
+- **Verified, not optimistic:** the indexer updates a workspace only after the RPC confirms a committed transaction and its immutable realm proof. A submitted hash alone changes nothing; an unconfirmed request stays `UNKNOWN`.
+- **Private records, public commitments:** only commitments to a private record go on-chain. Commercial terms, invoices, email addresses and evidence stay off-chain, while the chain proves who approved which version.
+- **Stateful contract tests:** the realm is tested with Gno tooling (`gno fmt`, `gno lint`, `gno test`), and the end-to-end test signs real transactions against a local `gnodev` chain.
+
 
 ## Run locally
 

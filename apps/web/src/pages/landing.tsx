@@ -27,7 +27,7 @@ export function LandingPage() {
       <a href="#main" className="sr-only-focusable fixed top-3 left-3 z-50 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white">
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b border-line bg-canvas/95">
+      <header className="sticky top-0 z-40 border-b border-line bg-canvas">
         <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center gap-4 px-5 sm:px-8 lg:gap-8">
           <Link to="/" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora home">
             <BrandLogo />
