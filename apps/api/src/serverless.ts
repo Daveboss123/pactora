@@ -77,8 +77,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   try {
     const {app} = await ready();
     await app.ready();
-    // Never consume req.body here: the Vercel helpers parse lazily, so Fastify
-    // receives the original bytes for JSON bodies and private document uploads.
+    // Requires NODEJS_HELPERS=0 in the Vercel project. Vercel's helpers drain
+    // the request stream and only partially restore it, which left Fastify
+    // reading an empty JSON body. With helpers off, Fastify owns the stream and
+    // reads JSON and private document uploads byte for byte.
     app.server.emit('request', req, res);
   } catch (error) {
     console.error('Pactora function could not start', {type: (error as Error).name});
