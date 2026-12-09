@@ -49,6 +49,12 @@ This workspace uses `http://localhost:5173` and loopback API port `3004`. On 8 D
 
 If a signed request is `UNKNOWN` while **Network health** shows indexer lag, check the last verified block time against the time of signing. The worker reads ahead by at most four blocks but still applies only contiguous, verified heights. Keep the original request and wait for its verified result. In the meantime, test the inbox, supplier search, or preview/download for an already available document; do not change the pending issue’s invoice or attempt a dependent signature.
 
+## Read-only judge preview (Vercel)
+
+The judge-facing showcase is deployed at <https://pactora-eight.vercel.app> from <https://github.com/Daveboss123/pactora>. It is a separate build mode (`vite build --mode showcase`) selected by `apps/web/vercel.json`; the project root is `apps/web`, the framework preset is Vite, and the Node.js version is 24.x. The public site serves only the landing page, the fictional walkthrough, and the verified Onyx evidence panel. It has no API, account creation, wallet connection, email, database or private upload, and it must not be presented as the signed product.
+
+The Vercel project is connected to the `main` branch. A push that changes `apps/web` starts a new production build; verify the deployment status and the public URL afterwards. Never add server secrets to this project. The authenticated product still needs the separate hosted backend described under [Before hosted use](#before-hosted-use).
+
 ## Mail delivery
 
 `mailer()` in `apps/api/src/auth.ts` has two transports:
