@@ -9,7 +9,7 @@ import type { Me } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { FormError, useDocumentTitle } from '@/components/states';
 import { Button, Field, Input, controlClass } from '@/components/ui';
-import { BrandMark } from '@/components/app-shell';
+import { BrandLogo } from '@/components/brand';
 
 function authMessage(error: unknown) {
   return friendlyAuthError(error instanceof Error ? error.message : undefined, error instanceof ApiError ? error.code : undefined);
@@ -37,9 +37,8 @@ export function AuthShell({
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <header className="mx-auto flex w-full max-w-[1040px] items-center justify-between px-5 py-5 sm:px-8">
-        <Link to="/" className="flex items-center gap-2.5 rounded-md" aria-label="Pactora home">
-          <BrandMark className="size-7" />
-          <span className="text-[15px] font-semibold tracking-[-0.015em] text-ink">Pactora</span>
+        <Link to="/" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora home">
+          <BrandLogo />
         </Link>
         <Link to="/" className="-mr-2 flex items-center gap-1.5 rounded-md px-2 py-3 text-[13px] font-medium text-ink-2 hover:text-ink">
           <ArrowLeft className="size-3.5" aria-hidden="true" />
@@ -267,8 +266,8 @@ export function SignInPage() {
             onChange={setPassword}
             error={fieldErrors.password}
           />
-          <div className="-mt-1 flex justify-end">
-            <Link to="/forgot-password" className="-my-2 rounded px-1 py-2 text-[12.5px] font-medium text-primary hover:text-primary-strong">
+          <div className="flex justify-end">
+            <Link to="/forgot-password" className="inline-flex min-h-11 items-center rounded px-1 text-[12.5px] font-medium text-primary hover:text-primary-strong sm:min-h-9">
               Forgot password?
             </Link>
           </div>

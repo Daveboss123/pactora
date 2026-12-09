@@ -8,6 +8,7 @@ dist/
 .tools/
 screens/
 .playwright-mcp/
+.vercel/
 coverage/
 *.log
 *.pem

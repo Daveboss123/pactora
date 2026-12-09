@@ -269,6 +269,24 @@ export type ActivityRecord = {
   event_index?: number;
 };
 
+export type NotificationRecord = {
+  id: string;
+  kind: string;
+  order_id: string;
+  read_at: string | null;
+  created_at: string;
+};
+
+export type DocumentRecord = {
+  id: string;
+  filename: string;
+  mime: 'application/pdf' | 'image/png' | 'image/jpeg';
+  size: number;
+  sha256: string;
+  ready: boolean;
+  created_at: string;
+};
+
 export type OrderDetail = {
   id: string;
   organizationId: string;

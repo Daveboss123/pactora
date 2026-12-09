@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { errorMessage, listMembers, unlinkWallet } from '@/lib/api';
+import { ApiError, errorMessage, listMembers, unlinkWallet } from '@/lib/api';
 import { adenaAvailable, adenaDownload, connectAdena, readAdenaAccount } from '@/lib/adena';
 import { truncateMiddle } from '@/lib/format';
 import { chainRegistered, listSignatories } from '@/lib/signing';
@@ -63,13 +63,17 @@ export function UnlinkWalletControl({ wallet }: { wallet: WalletBinding }) {
   return (
     <div className="w-full">
       {confirm ? <div className="flex flex-col gap-2 rounded-md bg-canvas p-3">
-        <p className="text-xs leading-5 text-ink-2">This removes the account link, not the wallet itself. Pactora won’t unlink a wallet that still holds signing authority.</p>
+        <p className="text-xs leading-5 text-ink-2">This removes the link from your Pactora account, not just this organisation. You can choose a different linked wallet without unlinking this one.</p>
         <FormError>{error}</FormError>
         <div className="flex flex-wrap gap-2">
           <Button variant="danger" loading={busy} onClick={async () => {
             setBusy(true); setError('');
             try { await unlinkWallet(wallet.id); await refresh(); setConfirm(false); }
-            catch (failure) { setError(errorMessage(failure)); }
+            catch (failure) {
+              setError(failure instanceof ApiError && failure.code === 'WALLET_IN_USE'
+                ? 'Can’t unlink this wallet yet. It may still hold signing or ownership authority in a workspace, or be tied to a request that hasn’t expired. Retiring a request doesn’t remove confirmed authority. To use a different wallet, leave this one linked and select the other wallet instead.'
+                : errorMessage(failure));
+            }
             finally { setBusy(false); }
           }}>Confirm unlink</Button>
           <Button variant="ghost" disabled={busy} onClick={() => { setConfirm(false); setError(''); }}>Cancel</Button>
@@ -79,11 +83,10 @@ export function UnlinkWalletControl({ wallet }: { wallet: WalletBinding }) {
   );
 }
 
-export function RegistrationControls({ org, me }: { org: Organization; me: Me }) {
-  const registered = chainRegistered(org);
+export function SupplierPromotionControls({ org, me }: { org: Organization; me: Me }) {
   const { prepare, busy, error } = usePrepareSigning();
   const choice = useSigningWallet(me.wallets);
-  if (org.role !== 'owner' || org.sync_conflict || (registered && !org.scoped_order_id)) return null;
+  if (org.role !== 'owner' || org.sync_conflict || !chainRegistered(org) || !org.scoped_order_id) return null;
 
   return (
     <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
@@ -92,10 +95,9 @@ export function RegistrationControls({ org, me }: { org: Organization; me: Me })
         <SigningWalletField {...choice} disabled={busy} />
         <Button variant="primary" loading={busy} onClick={() => void prepare({
           scope: 'organization', orgId: org.id,
-          input: registered ? { kind: 'promote_supplier', revision: org.chain_revision, wallet: choice.address }
-            : { kind: 'register', wallet: choice.address }
-        })}>{registered ? 'Review full supplier access' : 'Review registration'}</Button>
-      </> : <p className="text-[13px] leading-5 text-ink-2">Link a wallet above before {registered ? 'changing the workspace scope' : 'registering the organisation'}.</p>}
+          input: { kind: 'promote_supplier', revision: org.chain_revision, wallet: choice.address }
+        })}>Review full supplier access</Button>
+      </> : <p className="text-[13px] leading-5 text-ink-2">Link a wallet above before changing the workspace scope.</p>}
     </div>
   );
 }

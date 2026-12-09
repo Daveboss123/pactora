@@ -7,13 +7,16 @@ import { formatDateTime } from '@/lib/format';
 import { attemptedHere, clearWalletAttempt, getSigningIntent, isFinalIntent, listSigningIntents, markWalletAttempt, reportTransaction, retireSigningIntent, signingActions, signingAllowed, wireNames } from '@/lib/signing';
 import { useWorkspace } from '@/components/app-shell';
 import { Detail, Details, ErrorPanel, FormError, Notice, PageHeader, useDocumentTitle } from '@/components/states';
-import { IntentBadge } from '@/components/status';
-import { Button, Card, CardHeader, CopyButton } from '@/components/ui';
+import { IntentBadge, modeLabels } from '@/components/status';
+import { Badge, Button, Card, CardHeader, CopyButton } from '@/components/ui';
+import type { SigningIntent } from '@/lib/signing';
 
 const textLink = 'inline-flex min-h-11 items-center self-start rounded-md text-[13px] font-medium text-primary hover:text-primary-strong';
 
 export function SigningHistoryPage() {
   useDocumentTitle('Signing requests');
+  const { organizations } = useWorkspace();
+  const workspaceById = new Map(organizations.map((org) => [org.id, org]));
   const requests = useInfiniteQuery({
     queryKey: ['signing-intents'], queryFn: ({ pageParam }) => listSigningIntents({ after: pageParam, limit: 30 }),
     initialPageParam: undefined as string | undefined,
@@ -28,23 +31,34 @@ export function SigningHistoryPage() {
         <ErrorPanel error={requests.error} onRetry={() => void requests.refetch()} />
       ) : (
         <Card>
-          {rows.length ? <ul className="divide-y divide-line">{rows.map((intent) => (
-            <li key={intent.id}>
-              <Link to={`/app/signing/${intent.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md px-5 py-3 hover:bg-surface-2">
-                <span className="min-w-0 text-sm font-medium text-ink">
-                  {signingActions[intent.preview.action]?.label ?? intent.preview.action}
-                  <span className="mt-0.5 block text-xs font-normal text-ink-2">{intent.preview.orderId ? `Order ${intent.preview.orderId.slice(0, 8)} · ` : ''}Deadline {formatDateTime(intent.signUntil)}</span>
-                </span>
-                <IntentBadge value={intent.status} />
-              </Link>
-            </li>
-          ))}</ul> : <p className="p-5 text-sm text-ink-2">No signing requests yet.</p>}
+          {rows.length ? <ul className="divide-y divide-line">{rows.map((intent) => {
+            const org = intent.preview.organizationId ? workspaceById.get(intent.preview.organizationId) : undefined;
+            const scope = org ? `${org.profile.name} · ${modeLabels[org.mode]}` : intent.preview.organizationId ? 'Organisation request' : 'Account wallet link';
+            return (
+              <li key={intent.id}>
+                <Link to={`/app/signing/${intent.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md px-5 py-3 hover:bg-surface-2">
+                  <span className="min-w-0 text-sm font-medium wrap-anywhere text-ink">
+                    {signingActions[intent.preview.action]?.label ?? intent.preview.action}
+                    <span className="mt-0.5 block text-xs font-normal text-ink-2">{scope}{intent.preview.orderId ? ` · Order ${intent.preview.orderId.slice(0, 8)}` : ''}</span>
+                    <span className="mt-0.5 block text-xs font-normal text-ink-2">Wallet ending in <code>{intent.signing.signer.slice(-8)}</code> · Deadline {formatDateTime(intent.signUntil)}</span>
+                  </span>
+                  <SigningRequestBadge intent={intent} />
+                </Link>
+              </li>
+            );
+          })}</ul> : <p className="p-5 text-sm text-ink-2">No signing requests yet.</p>}
         </Card>
       )}
       {requests.hasNextPage ? <Button className="self-start" loading={requests.isFetchingNextPage} disabled={requests.isFetching} onClick={() => void requests.fetchNextPage()}>Load more requests</Button> : null}
       {requests.isFetchNextPageError ? <FormError>Couldn’t load more requests. Try again.</FormError> : null}
     </div>
   );
+}
+
+function SigningRequestBadge({ intent }: { intent: SigningIntent }) {
+  return intent.retireRequestedAt && intent.status === 'AWAITING_SIGNATURE'
+    ? <Badge tone="neutral">Retired · waiting for expiry</Badge>
+    : <IntentBadge value={intent.status} />;
 }
 
 export function SigningReviewPage() {
@@ -98,10 +112,11 @@ function SigningReview({ id }: { id: string }) {
 
   useEffect(() => {
     if (status === 'CONFIRMED' || status === 'EXPIRED') clearWalletAttempt(id);
+    if (status === 'EXPIRED') void client.invalidateQueries({ queryKey: ['signing-intents'] });
     if (status !== 'CONFIRMED') return;
     const keys: unknown[][] = [['me'], ['organizations'], ['signing-intents']];
     if (organizationId) keys.push(['chain-diagnostics', organizationId], ['signatories', organizationId], ['orders', organizationId], ['work-queue', organizationId], ['organization', organizationId]);
-    if (orderId) keys.push(['order', organizationId, orderId], ['receipts', orderId], ['activity', orderId], ['reconciliations', orderId], ['invoices', orderId], ['shipments', orderId], ['discrepancies', orderId], ['discrepancy']);
+    if (orderId) keys.push(['order', organizationId, orderId], ['receipts', orderId], ['activity', orderId], ['reconciliations', orderId], ['invoices', orderId], ['shipments', orderId], ['discrepancies', orderId], ['discrepancy'], ['documents', orderId], ['notifications']);
     for (const queryKey of keys) void client.invalidateQueries({ queryKey });
   }, [status, id, orderId, organizationId, client]);
 
@@ -121,7 +136,8 @@ function SigningReview({ id }: { id: string }) {
       client.setQueryData(requestKey, latest);
       if (!signingAllowed(latest) || attemptedHere(id)) throw new Error('This request is no longer available to sign or retire. Check its current status.');
       if (action === 'retire') {
-        await retireSigningIntent(id);
+        client.setQueryData(requestKey, await retireSigningIntent(id));
+        void client.invalidateQueries({ queryKey: ['signing-intents'] });
         setConfirmRetire(false);
         return;
       }
@@ -155,19 +171,22 @@ function SigningReview({ id }: { id: string }) {
 
   const action = signingActions[intent.preview.action] ?? { label: intent.preview.action, effect: 'Review the expected action before opening your wallet.' };
   const canAct = !request.isError && (!orderId || order.isSuccess) && signingAllowed(intent) && !attempted;
-  const back = orderId ? `/app/orders/${orderId}` : '/app/settings';
+  const operation = intent.preview.action;
+  const section = ['receive', 'ack_receipt', 'contest_receipt'].includes(operation) ? '#deliveries'
+    : ['raise', 'respond', 'resolve_propose', 'resolve_accept', 'resolve_reject'].includes(operation) ? '#issues' : '';
+  const back = orderId ? `/app/orders/${orderId}${section}` : '/app/settings';
   const unresolved = !isFinalIntent(intent) && (attempted || intent.status === 'SUBMITTED' || intent.status === 'UNKNOWN' || intent.status === 'FAILED');
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <Link to={back} className={textLink} onClick={() => { if (org) switchOrg(org.id); }}>{orderId ? 'Back to order' : 'Back to Settings'}</Link>
-      <PageHeader title={action.label} description={action.effect} meta={<IntentBadge value={intent.status} />} />
+      <PageHeader title={action.label} description={action.effect} meta={<SigningRequestBadge intent={intent} />} />
       {request.isError ? <FormError>Couldn’t check the latest status. Signing is paused until the server responds.</FormError> : null}
       {intent.status === 'CONFIRMED' ? <Notice tone="success" live title="Confirmed on the network">Pactora verified the transaction and updated the record.</Notice> :
-        intent.status === 'EXPIRED' ? <Notice tone="neutral" live title="Signing request expired">The network did not confirm this request before its deadline. Return to the record to prepare a new request if needed.</Notice> :
+        intent.status === 'EXPIRED' ? <Notice tone="neutral" live title="Signing request expired">The network did not confirm this request before its deadline. {intent.preview.action === 'register' ? 'Go back to Settings and choose the wallet for this organisation.' : 'Return to the record to prepare a new request if needed.'}</Notice> :
           unresolved ? <Notice tone="warning" live title={intent.status === 'FAILED' ? 'Reported transaction did not verify' : 'Waiting for network verification'}>
             Do not sign again. This action won’t change the record unless Pactora confirms it. You can leave this page and return from Signing requests in Settings.
-          </Notice> : intent.retireRequestedAt ? <Notice tone="neutral" live title="Request retired">This review no longer accepts signatures. The original network deadline still applies.</Notice> :
+          </Notice> : intent.retireRequestedAt ? <Notice tone="neutral" live title="Request retired">This review no longer accepts signatures. Retirement does not unlink the wallet or cancel a transaction already sent. Wait until Pactora checks the original deadline ({formatDateTime(intent.signUntil)}) and shows a final status before trying again.</Notice> :
             !intent.canSign ? <Notice tone="neutral" live title="Waiting for a status check">The request cannot be signed now. Pactora is checking its deadline and network status.</Notice> : null}
       <FormError>{error}</FormError>
       {note ? <p role="status" className="text-sm text-ink-2">{note}</p> : null}

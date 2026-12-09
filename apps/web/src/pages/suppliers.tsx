@@ -1,12 +1,13 @@
+import { useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, FilePlus2, Link2 } from 'lucide-react';
+import { Building2, FilePlus2, Link2, Search } from 'lucide-react';
 import { listRelationships } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { canCreateOrder, useWorkspace } from '@/components/app-shell';
 import { InvitationSection } from '@/components/invitations';
 import { EmptyState, ErrorPanel, LoadingTable, PageHeader, useDocumentTitle } from '@/components/states';
-import { Badge, Card, CardHeader, TableShell, Td, Th, Tr } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, TableShell, Td, Th, Tr } from '@/components/ui';
 
 export function SuppliersPage() {
   const { org } = useWorkspace();
@@ -18,10 +19,23 @@ export function SuppliersPage() {
     queryFn: () => listRelationships(org.id, { limit: 100 }),
     enabled: !org.scoped_order_id
   });
-  if (org.scoped_order_id) return <Navigate to="/app/orders" replace />;
-
-  const rows = relationships.data ?? [];
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  const allRows = relationships.data ?? [];
+  const rows = useMemo(
+    () =>
+      query
+        ? allRows.filter((row) =>
+            [row.counterparty.name, row.counterparty.businessType, row.counterparty.country].some((value) =>
+              value?.toLowerCase().includes(query)
+            )
+          )
+        : allRows,
+    [allRows, query]
+  );
   const scoped = rows.filter((row) => row.scoped_order_id).length;
+
+  if (org.scoped_order_id) return <Navigate to="/app/orders" replace />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -45,9 +59,37 @@ export function SuppliersPage() {
         }
       />
 
-      {rows.length ? (
+      {allRows.length ? (
+        <div className="relative max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+          <label htmlFor="supplier-search" className="sr-only">
+            {supplierSide ? 'Search buyers' : 'Search suppliers'}
+          </label>
+          <input
+            id="supplier-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={supplierSide ? 'Search buyers' : 'Search suppliers'}
+            className="h-11 w-full rounded-md border border-line bg-surface pr-9 pl-9 text-sm text-ink placeholder:text-ink-3 transition-colors hover:border-ink-3/70 focus:border-primary focus:outline-none sm:h-9"
+          />
+          {search ? (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear supplier search"
+              className="absolute top-1/2 right-1 flex size-7 -translate-y-1/2 items-center justify-center rounded text-ink-3 hover:bg-surface-2 hover:text-ink"
+            >
+              ×
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {allRows.length ? (
         <p className="text-[12.5px] text-ink-2">
-          {rows.length} {rows.length === 1 ? 'relationship' : 'relationships'}
+          {query ? `${rows.length} of ${allRows.length}` : allRows.length}{' '}
+          {allRows.length === 1 ? 'relationship' : 'relationships'}
           {scoped ? ` · ${scoped} limited to a single order` : ''}
         </p>
       ) : null}
@@ -56,7 +98,7 @@ export function SuppliersPage() {
         <LoadingTable rows={4} columns={4} />
       ) : relationships.isError ? (
         <ErrorPanel error={relationships.error} onRetry={() => void relationships.refetch()} />
-      ) : rows.length === 0 ? (
+      ) : allRows.length === 0 ? (
         <EmptyState
           icon={<Building2 className="size-5" />}
           title={supplierSide ? 'No buyer relationships yet' : 'No supplier relationships yet'}
@@ -75,6 +117,17 @@ export function SuppliersPage() {
                 New purchase order
               </Link>
             ) : null
+          }
+        />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          icon={<Search className="size-5" />}
+          title="No matching relationships"
+          description={`No ${supplierSide ? 'buyer' : 'supplier'} name, business type or country contains “${search.trim()}”.`}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setSearch('')}>
+              Clear search
+            </Button>
           }
         />
       ) : (

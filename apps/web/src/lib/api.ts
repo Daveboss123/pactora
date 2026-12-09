@@ -3,10 +3,12 @@ import type {
   AuditOrder,
   ChainDiagnostics,
   CreatedInvitation,
+  DocumentRecord,
   Invitation,
   InvoiceRecord,
   Me,
   Member,
+  NotificationRecord,
   Organization,
   OrderDetail,
   OrderSummary,
@@ -158,8 +160,22 @@ export const listInvoices = (orderId: string, query?: { after?: string; limit?: 
 export const listReconciliations = (orderId: string, query?: { after?: string; limit?: number }) =>
   api<ReconciliationRecord[]>(`/purchase-orders/${orderId}/reconciliations`, { query });
 
-export const listActivity = (orderId: string, query?: { after?: string; limit?: number }) =>
+export const listActivity = (orderId: string, query?: { after?: string; limit?: number; action?: string }) =>
   api<ActivityRecord[]>(`/purchase-orders/${orderId}/activity`, { query });
+
+export const listDocuments = (orderId: string, query?: { after?: string; limit?: number }) =>
+  api<DocumentRecord[]>(`/purchase-orders/${orderId}/documents`, { query });
+
+export const listNotifications = (query?: { after?: string; limit?: number }) =>
+  api<NotificationRecord[]>('/notifications', { query });
+
+export const markNotificationRead = (noticeId: string) =>
+  api<{ id: string; read_at: string }>(`/notifications/${noticeId}/read`, { method: 'PATCH' });
+
+export const updateDraft = (
+  orderId: string,
+  input: { orgId: string; draftRevision: number; terms: Terms; supplierId?: string | null }
+) => api<{ id: string; draftRevision: number }>(`/purchase-orders/${orderId}/draft`, { method: 'PATCH', body: input });
 
 export const createOrder = (input: { orgId: string; supplierId?: string | null; terms: Terms }) =>
   api<{ id: string }>('/purchase-orders', { method: 'POST', body: input });

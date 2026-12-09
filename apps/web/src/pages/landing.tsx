@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check, ChevronDown, Menu, ShieldCheck, X } from 'lucide-react';
-import { BrandMark } from '@/components/app-shell';
+import { BrandLogo } from '@/components/brand';
 import { useDocumentTitle } from '@/components/states';
 import { Badge } from '@/components/ui';
+import { closureHeight, verifiedActionCount } from '@/lib/onyx-proof';
+import { showcaseOnly } from '@/lib/release-mode';
 import { cn } from '@/lib/utils';
 
 const nav = [
@@ -17,7 +19,7 @@ const nav = [
 export function LandingPage() {
   useDocumentTitle('Purchase records both sides can prove');
   const [search] = useSearchParams();
-  const verified = search.get('verified') === 'true';
+  const verified = !showcaseOnly && search.get('verified') === 'true';
   const [open, setOpen] = useState(false);
 
   return (
@@ -26,10 +28,9 @@ export function LandingPage() {
         Skip to content
       </a>
       <header className="sticky top-0 z-40 border-b border-line bg-canvas/95">
-        <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center gap-8 px-5 sm:px-8">
-          <Link to="/" className="flex items-center gap-2.5 rounded-md" aria-label="Pactora home">
-            <BrandMark className="size-7" />
-            <span className="text-[15px] font-semibold tracking-[-0.015em] text-ink">Pactora</span>
+        <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center gap-4 px-5 sm:px-8 lg:gap-8">
+          <Link to="/" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora home">
+            <BrandLogo />
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Sections">
             {nav.map((item) =>
@@ -52,7 +53,7 @@ export function LandingPage() {
               )
             )}
           </nav>
-          <div className="ml-auto hidden items-center gap-2 md:flex">
+          {showcaseOnly ? <span className="ml-auto hidden text-xs text-ink-2 md:inline">Read-only preview</span> : <div className="ml-auto hidden items-center gap-2 md:flex">
             <Link to="/sign-in" className="rounded-md px-3 py-2 text-[13px] font-medium text-ink-2 hover:text-ink">
               Sign in
             </Link>
@@ -62,7 +63,7 @@ export function LandingPage() {
             >
               Create account
             </Link>
-          </div>
+          </div>}
           <button
             type="button"
             className="ml-auto flex size-10 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 md:hidden"
@@ -98,7 +99,7 @@ export function LandingPage() {
                 )
               )}
             </nav>
-            <div className="mt-3 flex flex-col gap-2 border-t border-line pt-4">
+            {showcaseOnly ? <p className="mt-3 border-t border-line pt-3 text-xs text-ink-2">Read-only preview · no sign-in or wallet needed</p> : <div className="mt-3 flex flex-col gap-2 border-t border-line pt-4">
               <Link
                 to="/sign-in"
                 className="inline-flex h-11 items-center justify-center rounded-md border border-line bg-surface text-sm font-medium text-ink"
@@ -111,7 +112,7 @@ export function LandingPage() {
               >
                 Create account
               </Link>
-            </div>
+            </div>}
           </div>
         ) : null}
       </header>
@@ -126,34 +127,35 @@ export function LandingPage() {
           </div>
         ) : null}
 
-        <section className="mx-auto w-full max-w-[1120px] px-5 pt-12 pb-14 sm:px-8 sm:pt-16 sm:pb-20 lg:grid lg:grid-cols-[minmax(0,1fr)_460px] lg:items-center lg:gap-16">
+        <section className="mx-auto w-full max-w-[1120px] px-5 pt-12 pb-14 sm:px-8 sm:pt-16 sm:pb-20 lg:grid lg:grid-cols-[minmax(0,1fr)_460px] lg:items-center lg:gap-12">
           <div>
             <p className="text-[13px] font-medium text-primary">Purchase records for buyer and supplier</p>
-            <h1 className="mt-4 max-w-[15ch] text-[clamp(34px,5.2vw,52px)] leading-[1.05] font-semibold tracking-[-0.035em] text-ink">
-              One purchase record. Both sides can prove it.
+            <h1 className="mt-4 max-w-[19ch] text-[clamp(34px,5.8vw,56px)] leading-[1.04] font-semibold tracking-[-0.038em] text-ink">
+              When an invoice doesn't match, both sides can see why.
             </h1>
             <p className="mt-5 max-w-[52ch] text-[15px] leading-[26px] text-ink-2">
-              Pactora keeps the agreed terms, the delivery record and the invoice check in one shared file. Each approval is signed by
-              the person who made it, under the organisation they act for.
+              Compare the invoice with what you agreed and what arrived. Pactora gives buyers and suppliers one private record, with approvals signed in their own wallets and verified on Gno.land.
             </p>
             <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
               <Link
-                to="/sign-up"
+                to="/demo"
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary-strong"
               >
-                Create an account
+                Explore the demo
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <Link
-                to="/sign-in"
+                to="/demo#onyx-proof"
                 className="inline-flex h-11 items-center justify-center rounded-md border border-line bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
               >
-                Sign in
+                See Onyx evidence
               </Link>
             </div>
-            <p className="mt-4 text-[12.5px] leading-5 text-ink-3">
-              No card details. Your organisation adds its wallet when it is ready to sign.
-            </p>
+            <p className="mt-4 text-[12.5px] leading-5 text-ink-2">No sign-in or wallet needed for the walkthrough.</p>
+            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-line pt-4 text-xs text-ink-2">
+              <div><dt>Verified order actions</dt><dd className="mt-0.5 text-base font-semibold text-ink tabular">{verifiedActionCount} on Onyx</dd></div>
+              <div><dt>Final closure on testnet</dt><dd className="mt-0.5 text-base font-semibold text-ink tabular">Block {closureHeight}</dd></div>
+            </dl>
           </div>
 
           <RecordSpecimen />
@@ -251,8 +253,8 @@ export function LandingPage() {
               <p className="text-[13px] leading-5 text-ink-2">
                 A supplier can join for a single order without moving its whole business onto Pactora.
               </p>
-              <Link to="/sign-up" className="-my-2 inline-flex items-center py-2 text-[13px] font-medium whitespace-nowrap text-primary hover:text-primary-strong">
-                See how it starts
+              <Link to="/demo#walkthrough" className="inline-flex min-h-11 items-center text-[13px] font-medium text-primary underline hover:text-primary-strong">
+                Follow the example order
               </Link>
             </div>
           </div>
@@ -402,24 +404,24 @@ export function LandingPage() {
         <section className="border-t border-line bg-canvas">
           <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-5 py-12 sm:flex-row sm:items-end sm:justify-between sm:px-8 sm:py-14">
             <div>
-              <h2 className="text-[24px] leading-[32px] font-semibold tracking-[-0.025em] text-ink">Start with one order.</h2>
+              <h2 className="text-[24px] leading-[32px] font-semibold tracking-[-0.025em] text-ink">{showcaseOnly ? 'See the complete order flow.' : 'Start with one order.'}</h2>
               <p className="mt-2 max-w-[50ch] text-sm leading-6 text-ink-2">
-                Create an account, set up the buying organisation, then invite the supplier to that order.
+                {showcaseOnly ? 'Follow the buyer and supplier from agreement to closure, then inspect proof from a separate Onyx testnet run.' : 'Create an account, set up the buying organisation, then invite the supplier to that order.'}
               </p>
             </div>
             <div className="flex flex-col gap-2.5 sm:flex-row">
               <Link
-                to="/sign-up"
+                to={showcaseOnly ? '/demo' : '/sign-up'}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary-strong"
               >
-                Create an account
+                {showcaseOnly ? 'Open the walkthrough' : 'Create an account'}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <Link
-                to="/sign-in"
+                to={showcaseOnly ? '/demo#onyx-proof' : '/sign-in'}
                 className="inline-flex h-11 items-center justify-center rounded-md border border-line bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
               >
-                Sign in
+                {showcaseOnly ? 'See Onyx evidence' : 'Sign in'}
               </Link>
             </div>
           </div>
@@ -428,9 +430,9 @@ export function LandingPage() {
 
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 px-5 py-8 text-[12.5px] leading-5 text-ink-3 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <div className="flex items-center gap-2.5">
-            <BrandMark className="size-5" />
-            <span>Pactora — the purchase record both sides can check.</span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <BrandLogo small />
+            <span>The purchase record both sides can check.</span>
           </div>
           <div className="-my-2 flex flex-wrap items-center gap-x-4 gap-y-0">
             <a href="#product" className="inline-flex items-center py-2 hover:text-ink-2">
@@ -445,9 +447,9 @@ export function LandingPage() {
             <Link to="/demo" className="inline-flex items-center py-2 hover:text-ink-2">
               Demo
             </Link>
-            <Link to="/sign-in" className="inline-flex items-center py-2 hover:text-ink-2">
+            {!showcaseOnly ? <Link to="/sign-in" className="inline-flex items-center py-2 hover:text-ink-2">
               Sign in
-            </Link>
+            </Link> : null}
           </div>
         </div>
       </footer>
@@ -457,33 +459,25 @@ export function LandingPage() {
 
 function RecordSpecimen() {
   const rows = [
-    { label: 'Terms', value: 'Revision 3 accepted', meta: '12 lines · due 30 Sep', tone: 'success' as const },
-    { label: 'Delivery', value: 'Partially received', meta: '8 of 12 lines accepted', tone: 'info' as const },
-    { label: 'Invoice', value: 'Mismatch found', meta: '1 line price, 1 tax total', tone: 'warning' as const },
-    { label: 'Resolution', value: 'Proposed by supplier', meta: 'Awaiting buyer finance', tone: 'warning' as const }
+    { label: 'Terms', value: 'Both sides agreed to £306.00', meta: 'Revision 2 · cartons and packing tape', tone: 'success' as const },
+    { label: 'Delivery', value: 'Supplier acknowledged receipt', meta: '100 cartons and 40 rolls accepted', tone: 'success' as const },
+    { label: 'Invoice', value: '£4.00 price difference', meta: 'Packing tape was billed above the agreed unit price', tone: 'warning' as const },
+    { label: 'Resolution', value: 'Credit agreed; order closed', meta: 'Invoice corrected; both sides signed closure', tone: 'success' as const }
   ];
 
   return (
     <div className="mt-10 lg:mt-0">
       <div className="overflow-hidden rounded-xl border border-line bg-surface">
-        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
+          <div>
+            <p className="text-[13px] font-semibold text-ink">Purchase record</p>
             <span className="font-mono text-[12px] text-ink-2">PO-2026-0142</span>
-            <span className="text-ink-3">·</span>
-            <span className="text-[12.5px] text-ink-2">Purchase order</span>
           </div>
-          <Badge tone="success">Order accepted</Badge>
+          <Badge tone="neutral" dot={false}>Sample record</Badge>
         </div>
 
         <div className="px-5 py-4">
-          <div className="flex items-center justify-between text-[12px]">
-            <span className="font-medium text-ink-3">Shared record</span>
-            <span className="rounded-sm border border-line bg-canvas px-1.5 py-0.5 text-[10.5px] font-medium tracking-wide text-ink-3">
-              ILLUSTRATION
-            </span>
-          </div>
-
-          <ol className="mt-3">
+          <ol>
             {rows.map((row, index) => (
               <li key={row.label} className="relative flex gap-3.5 pb-5 last:pb-0">
                 {index < rows.length - 1 ? (
@@ -501,7 +495,7 @@ function RecordSpecimen() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <p className="text-[12.5px] font-medium text-ink">
-                      <span className="w-16 text-ink-3">{row.label}</span> {row.value}
+                      <span className="block text-xs text-ink-2">{row.label}</span> {row.value}
                     </p>
                   </div>
                   <p className="mt-0.5 text-[12px] leading-5 text-ink-3">{row.meta}</p>
@@ -512,20 +506,15 @@ function RecordSpecimen() {
         </div>
 
         <div className="border-t border-line bg-canvas/60 px-5 py-3.5">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2 text-[12px] text-ink-2">
-              <span className="font-medium">Signatures</span>
-              <span className="text-ink-3">·</span>
-              <span>Buyer finance</span>
-              <Check className="size-3 text-success" aria-hidden="true" />
-              <span>Supplier operations</span>
-              <Check className="size-3 text-success" aria-hidden="true" />
-            </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-2">
+            <span className="font-medium text-ink">Closure signers</span>
+            <span className="inline-flex items-center gap-1"><Check className="size-3 text-success" aria-hidden="true" /> Buyer</span>
+            <span className="inline-flex items-center gap-1"><Check className="size-3 text-success" aria-hidden="true" /> Supplier</span>
           </div>
         </div>
       </div>
       <p className="mt-3 text-[12px] leading-5 text-ink-3">
-        Sample layout, not a live record. It shows how terms, delivery, invoice and resolution sit on one order.
+        Fictional example. The verified Onyx transactions are shown separately in the demo.
       </p>
     </div>
   );

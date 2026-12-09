@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Bell,
   Building2,
   ChevronDown,
   ChevronsLeft,
@@ -16,10 +17,12 @@ import {
   X
 } from 'lucide-react';
 import { isUnauthorised, listAuditOrders, listOrganizations, me } from '@/lib/api';
+import { useUnreadNotifications } from '@/lib/notifications';
 import { signOut } from '@/lib/auth';
 import { chainRegistered } from '@/lib/signing';
 import type { Me, Organization } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { BrandLogo, BrandMark } from './brand';
 import { Badge, Button, MenuItem, MenuLabel, MenuSeparator, Popover, Spinner } from './ui';
 import { ErrorPanel } from './states';
 import { modeLabels, roleLabels } from './status';
@@ -209,29 +212,17 @@ function FullPageLoading() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas" role="status" aria-label="Loading workspace">
       <div className="flex items-center gap-3 text-ink-2">
-        <BrandMark className="size-7" />
+        <BrandMark />
         <Spinner label="Loading workspace" />
       </div>
     </div>
   );
 }
 
-export function BrandMark({ className }: { className?: string }) {
-  return (
-    <span className={cn('inline-flex size-6 shrink-0 items-center justify-center rounded-[7px] bg-primary text-white', className)} aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" className="size-[15px]">
-        <path d="M6.8 8.4h9.1M6.8 12h11.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        <path d="M6.8 16.1l2.6 2.1 4.1-4.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </span>
-  );
-}
-
 function Wordmark({ compact = false }: { compact?: boolean }) {
   return (
-    <Link to="/app" className="flex items-center gap-2.5 rounded-md" aria-label="Pactora overview">
-      <BrandMark className="size-7" />
-      {!compact ? <span className="text-[15px] font-semibold tracking-[-0.015em] text-ink">Pactora</span> : null}
+    <Link to="/app" className={cn('inline-flex min-h-11 items-center rounded-md', compact && 'min-w-11 justify-center')} aria-label="Pactora overview">
+      <BrandLogo compact={compact} />
     </Link>
   );
 }
@@ -277,11 +268,11 @@ function OrgSwitcher({
         </span>
       }
     >
-      <MenuLabel>{placement === 'drawer' ? 'Switch organisation' : 'Organisations'}</MenuLabel>
+      <MenuLabel>{placement === 'drawer' ? 'Switch organisation' : 'Organisations for this account'}</MenuLabel>
       {organizations.map((candidate) => (
         <MenuItem key={candidate.id} selected={candidate.id === org.id} onSelect={() => onSwitchOrg(candidate.id)}>
           <span className="block truncate">{candidate.profile.name}</span>
-          <span className="mt-0.5 block text-[11.5px] leading-4 text-ink-3">{roleLabels[candidate.role]}</span>
+          <span className="mt-0.5 block text-[11.5px] leading-4 text-ink-3">{modeLabels[candidate.mode]} · {roleLabels[candidate.role]}</span>
         </MenuItem>
       ))}
       <MenuSeparator />
@@ -292,7 +283,7 @@ function OrgSwitcher({
   );
 }
 
-function AccountMenu({ me, onSignOut, compact }: { me: Me; onSignOut: () => Promise<void>; compact: boolean }) {
+function AccountMenu({ me, org, onSignOut, compact }: { me: Me; org: Organization; onSignOut: () => Promise<void>; compact: boolean }) {
   const [busy, setBusy] = useState(false);
   return (
     <Popover
@@ -321,7 +312,17 @@ function AccountMenu({ me, onSignOut, compact }: { me: Me; onSignOut: () => Prom
         </span>
       }
     >
-      <MenuLabel>{me.email}</MenuLabel>
+      <MenuLabel>
+        <span className="block">Signed in as</span>
+        <span className="mt-0.5 block text-[13px] wrap-anywhere text-ink">{me.email}</span>
+      </MenuLabel>
+      <MenuLabel>
+        <span className="block">Acting for</span>
+        <span className="mt-0.5 block text-[13px] wrap-anywhere text-ink">{org.profile.name}</span>
+        <span className="block">{modeLabels[org.mode]}</span>
+      </MenuLabel>
+      <MenuLabel>Switching organisations does not change your sign-in or linked wallets.</MenuLabel>
+      <MenuSeparator />
       <MenuItem icon={<Settings className="size-4" />} to="/app/settings">
         Account and organisation
       </MenuItem>
@@ -347,10 +348,11 @@ const navItems = [
   { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/app/orders', label: 'Purchase orders', icon: FileText, end: false },
   { to: '/app/suppliers', label: 'Suppliers', icon: Building2, end: false },
+  { to: '/app/notifications', label: 'Notifications', icon: Bell, end: true },
   { to: '/app/settings', label: 'Settings', icon: Settings, end: false }
 ];
 
-function Navigation({ scoped, onNavigate }: { scoped: boolean; onNavigate?: () => void }) {
+function Navigation({ scoped, unread, onNavigate }: { scoped: boolean; unread: number; onNavigate?: () => void }) {
   return (
     <nav className="px-3 py-4" aria-label="Primary">
       <p className="mb-1 px-2 text-[11.5px] leading-4 font-medium text-ink-3">Workspace</p>
@@ -364,20 +366,24 @@ function Navigation({ scoped, onNavigate }: { scoped: boolean; onNavigate?: () =
       <p className="mt-6 mb-1 px-2 text-[11.5px] leading-4 font-medium text-ink-3">Organisation</p>
       <ul className="space-y-0.5">
         <li>
-          <NavItem item={navItems[3]} onNavigate={onNavigate} />
+          <NavItem item={navItems[3]} badge={unread} onNavigate={onNavigate} />
+        </li>
+        <li>
+          <NavItem item={navItems[4]} onNavigate={onNavigate} />
         </li>
       </ul>
     </nav>
   );
 }
 
-function NavItem({ item, onNavigate }: { item: (typeof navItems)[number]; onNavigate?: () => void }) {
+function NavItem({ item, badge = 0, onNavigate }: { item: (typeof navItems)[number]; badge?: number; onNavigate?: () => void }) {
   const Icon = item.icon;
   return (
     <NavLink
       to={item.to}
       end={item.end}
       onClick={onNavigate}
+      aria-label={badge > 0 ? `${item.label}, ${badge} unread` : undefined}
       className={({ isActive }) =>
         cn(
           'relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13px] leading-5 transition-colors',
@@ -390,6 +396,11 @@ function NavItem({ item, onNavigate }: { item: (typeof navItems)[number]; onNavi
           {isActive ? <span className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-primary" aria-hidden="true" /> : null}
           <Icon className={cn('size-4 shrink-0', isActive ? 'text-ink-2' : 'text-ink-3')} aria-hidden="true" />
           <span className="truncate">{item.label}</span>
+          {badge > 0 ? (
+            <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10.5px] leading-4 font-semibold text-white tabular">
+              {badge > 99 ? '99+' : badge}
+            </span>
+          ) : null}
         </>
       )}
     </NavLink>
@@ -413,6 +424,7 @@ function SidebarBody({
   onSignOut: () => Promise<void>;
   onNavigate?: () => void;
 }) {
+  const { unread } = useUnreadNotifications();
   return (
     <div className="flex h-full flex-col bg-surface">
       <div className={cn('flex h-14 shrink-0 items-center border-b border-line', compact ? 'justify-center px-2' : 'justify-between px-4')}>
@@ -434,15 +446,18 @@ function SidebarBody({
                       end={item.end}
                       onClick={onNavigate}
                       title={item.label}
-                      aria-label={item.label}
+                      aria-label={`${item.label}${item.to === '/app/notifications' && unread > 0 ? `, ${unread} unread` : ''}`}
                       className={({ isActive }) =>
                         cn(
-                          'flex size-10 items-center justify-center rounded-md transition-colors',
+                          'relative flex size-10 items-center justify-center rounded-md transition-colors',
                           isActive ? 'bg-surface-2 text-ink' : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
                         )
                       }
                     >
                       <Icon className="size-4" aria-hidden="true" />
+                      {item.to === '/app/notifications' && unread > 0 ? (
+                        <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" aria-hidden="true" />
+                      ) : null}
                     </NavLink>
                   </li>
                 );
@@ -450,11 +465,11 @@ function SidebarBody({
             </ul>
           </nav>
         ) : (
-          <Navigation scoped={Boolean(org.scoped_order_id)} onNavigate={onNavigate} />
+          <Navigation scoped={Boolean(org.scoped_order_id)} unread={unread} onNavigate={onNavigate} />
         )}
       </div>
       <div className={cn('shrink-0 border-t border-line', compact ? 'flex justify-center py-3' : 'px-2 py-3')}>
-        <AccountMenu me={me} onSignOut={onSignOut} compact={compact} />
+        <AccountMenu me={me} org={org} onSignOut={onSignOut} compact={compact} />
       </div>
     </div>
   );

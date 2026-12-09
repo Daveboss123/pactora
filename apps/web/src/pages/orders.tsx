@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { FilePlus2, Search, SlidersHorizontal } from 'lucide-react';
 import { listOrders } from '@/lib/api';
-import { relativeTime } from '@/lib/format';
+import { displayOrderReference, relativeTime } from '@/lib/format';
 import type { AgreementStatus } from '@/lib/types';
 import { canCreateOrder, useWorkspace } from '@/components/app-shell';
 import { EmptyState, ErrorPanel, LoadingTable, PageHeader, useDocumentTitle } from '@/components/states';
@@ -193,7 +193,9 @@ export function OrdersPage() {
               <li key={row.id}>
                 <Link to={`/app/orders/${row.id}`} className="block px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="min-w-0 font-mono text-[12.5px] font-medium break-all text-primary">{row.public_reference}</p>
+                    <p title={row.public_reference} className="min-w-0 font-mono text-[12.5px] font-medium break-all text-primary">
+                      {displayOrderReference(row.public_reference)}
+                    </p>
                     <span className="shrink-0 text-[11.5px] text-ink-3">{relativeTime(row.updated_at)}</span>
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -220,8 +222,8 @@ export function OrdersPage() {
               {rows.map((row) => (
                 <Tr key={row.id}>
                   <Td className="whitespace-nowrap">
-                    <Link to={`/app/orders/${row.id}`} className="font-mono text-[12.5px] font-medium text-primary hover:text-primary-strong">
-                      {row.public_reference}
+                    <Link to={`/app/orders/${row.id}`} title={row.public_reference} className="font-mono text-[12.5px] font-medium text-primary hover:text-primary-strong">
+                      {displayOrderReference(row.public_reference)}
                     </Link>
                   </Td>
                   <Td>

@@ -1,5 +1,5 @@
 import { buildApp } from './app.js';
-import { mailer } from './auth.js';
+import { mailer, verifyMail } from './auth.js';
 import { config } from './config.js';
 import { store } from './db.js';
 import { RpcChain } from './chain.js';
@@ -16,6 +16,10 @@ try {
     const blobs=blobStore(c);
     const app = await buildApp({config:c,db,pool,mail,blobs,logging:true});
     await app.listen({host:c.HOST, port:c.PORT});
+    if (c.SMTP_URL) {
+      await verifyMail(c).then(() => app.log.info({event:'mail_transport_verified'}))
+        .catch(error => app.log.warn({event:'mail_transport_unverified', code:(error as {code?:string}).code ?? 'UNKNOWN'}));
+    }
     const stop = new AbortController();
     let nextCleanup=Date.now()+60_000;
     const worker = runWorker(db,c,new RpcChain(c),stop.signal,(event,detail)=>app.log.warn({event,detail}),async ()=>{

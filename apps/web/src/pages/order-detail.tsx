@@ -1,50 +1,25 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { getOrder, listActivity, listInvoices, listReceipts, listReconciliations } from '@/lib/api';
-import { formatDate, formatDateTime, formatMoney, formatQuantity, relativeTime, shortId, truncateMiddle } from '@/lib/format';
+import { getOrder, listActivity, listDocuments, listInvoices, listReceipts, listReconciliations } from '@/lib/api';
+import { activityLabel, orderActivityActions } from '@/lib/activity';
+import { displayOrderReference, formatBytes, formatDate, formatDateTime, formatMoney, formatQuantity, lineSubtotalMinor, plural, relativeTime, shortId, truncateMiddle } from '@/lib/format';
 import { orderActor } from '@/lib/order-operations';
-import type { ActivityRecord, Me, OrderDetail, Organization, Terms } from '@/lib/types';
+import type { ActivityRecord, DocumentRecord, Me, OrderDetail, Organization, Terms } from '@/lib/types';
 import { canCreateOrder, canManage, useWorkspace } from '@/components/app-shell';
 import { DeliveryWork } from '@/components/delivery-work';
 import { Disputes } from '@/components/disputes';
 import { AuditorGrants } from '@/components/auditor-grants';
+import { HistoryDisclosure } from '@/components/history-disclosure';
 import { InvitationSection } from '@/components/invitations';
 import { InvoiceWork } from '@/components/invoice-work';
+import { OrderSection } from '@/components/order-section';
 import { OrderSigning } from '@/components/order-signing';
 import { ErrorPanel, Notice, PageHeader, Skeleton, useDocumentTitle } from '@/components/states';
 import { AgreementBadge, agreementStatus, fulfillmentStatus, reconciliationStatus } from '@/components/status';
-import { Badge, Card, CardHeader, CopyButton, Mono, TableShell, Td, Th, Tr } from '@/components/ui';
-
-const actionLabels: Record<string, string> = {
-  'organization.created': 'Organisation created',
-  'organization.updated': 'Organisation details updated',
-  'membership.changed': 'Member access changed',
-  'invitation.created': 'Invitation created',
-  'invitation.reissued': 'Invitation reissued',
-  'invitation.revoked': 'Invitation revoked',
-  'invitation.accepted': 'Invitation accepted',
-  'order.created': 'Order created',
-  'order.edited': 'Draft edited',
-  'order.submitted': 'Order sent to supplier',
-  'order.accepted': 'Order accepted',
-  'order.declined': 'Order declined',
-  'order.amended': 'Amendment proposed',
-  'order.amendment_accepted': 'Amendment accepted',
-  'order.received': 'Delivery recorded',
-  'order.receipt_acknowledged': 'Delivery acknowledged',
-  'order.invoice_recorded': 'Invoice recorded',
-  'order.reconciled': 'Invoice checked',
-  'order.discrepancy_raised': 'Issue raised',
-  'order.discrepancy_responded': 'Response recorded',
-  'order.discrepancy_resolved': 'Issue resolved',
-  'order.closed': 'Order closed',
-  'order.cancelled': 'Order cancelled'
-};
-
-function actionLabel(action: string) {
-  return actionLabels[action] ?? action.replace(/[._]/g, ' ').replace(/^./, (character) => character.toUpperCase());
-}
+import { Badge, Button, Card, CardHeader, CopyButton, Dialog, Mono, Select, TableShell, Td, Th, Tr } from '@/components/ui';
+import { EvidenceDownload } from '@/components/evidence';
 
 export function OrderDetailPage() {
   const { id = '' } = useParams();
@@ -62,8 +37,9 @@ function OrderRecord({ id, org, me }: { id: string; org?: Organization; me?: Me 
   const ordersLabel = org ? 'Purchase orders' : 'Orders shared with you';
   const orderQuery = useQuery({ queryKey: ['order', org?.id ?? 'audit', id], queryFn: () => getOrder(id, org?.id), enabled: Boolean(id) });
   const order = orderQuery.data;
+  const reference = order ? displayOrderReference(order.reference) : null;
 
-  useDocumentTitle(order ? `Order ${order.reference}` : 'Purchase order');
+  useDocumentTitle(reference ? `Order ${reference}` : 'Purchase order');
 
   const hasTerms = Boolean(order?.terms);
   const receipts = useQuery({
@@ -81,7 +57,11 @@ function OrderRecord({ id, org, me }: { id: string; org?: Organization; me?: Me 
     queryFn: () => listReconciliations(id, { limit: 50 }),
     enabled: Boolean(id) && hasTerms
   });
-  const activity = useQuery({ queryKey: ['activity', id], queryFn: () => listActivity(id, { limit: 30 }), enabled: Boolean(order) });
+  const documents = useQuery({
+    queryKey: ['documents', id],
+    queryFn: () => listDocuments(id, { limit: 100 }),
+    enabled: Boolean(order)
+  });
 
   if (orderQuery.isPending) {
     return (
@@ -108,6 +88,8 @@ function OrderRecord({ id, org, me }: { id: string; org?: Organization; me?: Me 
 
   const side = org?.id === order.buyerId ? 'Buying' : org?.id === order.supplierId ? 'Selling' : 'Read-only';
   const currentTerms = order.terms?.body ?? null;
+  const previousTerms = order.versions.filter(({ id }) => id !== order.terms?.id && id !== order.pendingTerms?.id).reverse();
+  const currentInvoiceCount = invoices.data?.filter((invoice) => invoice.current).length ?? 0;
   const actor = orderActor(order, org);
   const supplierAccess = org && side === 'Buying' && order.agreement === 'DRAFT' && canCreateOrder(org);
   const auditorAccess = org && side !== 'Read-only' && order.agreement !== 'DRAFT' && canManage(org.role);
@@ -123,7 +105,7 @@ function OrderRecord({ id, org, me }: { id: string; org?: Organization; me?: Me 
           title={
             <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-ink-2">Purchase order</span>
-              <span className="min-w-0 font-mono text-[16px] leading-6 tracking-tight break-all sm:text-[22px] sm:leading-7">{order.reference}</span>
+              <span title={order.reference} className="min-w-0 font-mono text-[16px] leading-6 tracking-tight break-all sm:text-[22px] sm:leading-7">{reference}</span>
             </span>
           }
           meta={
@@ -149,8 +131,8 @@ function OrderRecord({ id, org, me }: { id: string; org?: Organization; me?: Me 
 
       {order.terminal ? (
         <Notice tone="info" title={`Closure ${order.terminal.operation.includes('accept') ? 'accepted' : 'proposed'}`}>
-          {actionLabel(order.terminal.operation)} is recorded against this order. The full agreement and version history remain available
-          below.
+          {activityLabel(order.terminal.operation)} is recorded against this order. The full agreement and version history remain
+          available below.
         </Notice>
       ) : null}
 
@@ -177,167 +159,148 @@ function OrderRecord({ id, org, me }: { id: string; org?: Organization; me?: Me 
         </div>
       </Card>
 
-      {order.pendingTerms ? (
-        <Card>
-          <CardHeader
-            title="Proposed amendment"
-            description="A later version of the terms has been proposed and is waiting for a decision."
-            actions={<Badge tone="warning">Waiting for a decision</Badge>}
-          />
-          <div className="p-5">
-            <CommitmentRow label="Version" value={`v${order.pendingTerms.version}`} commitment={order.pendingTerms.commitment} />
-            <TermsTable terms={order.pendingTerms.body} />
-          </div>
-        </Card>
-      ) : null}
-
-      {order.draft ? (
-        <Card>
-          <CardHeader
-            title="Draft terms"
-            description="Private to the buyer organisation. Sharing and signing happen after the draft is reviewed."
-            actions={<Badge tone="neutral">Draft v{order.draftRevision}</Badge>}
-          />
-          <div className="p-5">
-            <TermsTable terms={order.draft} />
-          </div>
-        </Card>
-      ) : order.terms ? (
-        <Card>
-          <CardHeader
-            title={order.agreement === 'PENDING_SUPPLIER' || order.agreement === 'DECLINED' ? 'Offered terms' : 'Current terms'}
-            description={order.agreement === 'PENDING_SUPPLIER' ? 'The buyer shared these terms. Review them before accepting or declining the offer.' : 'This version is kept in the order history. Later changes create a new version.'}
-            actions={<Badge tone="neutral">Version {order.terms.version}</Badge>}
-          />
-          <div className="p-5">
-            <CommitmentRow label="Commitment" value={`Terms v${order.terms.version}`} commitment={order.terms.commitment} />
-            <TermsTable terms={order.terms.body} />
-          </div>
-        </Card>
-      ) : (
-        <Card>
-          <CardHeader title="Terms" description="No accepted terms are recorded for this order yet." />
-          <div className="px-5 py-8 text-sm text-ink-2">
-            {order.agreement === 'PENDING_SUPPLIER'
-              ? 'The buyer has shared draft terms. The supplier decision appears here once both sides act.'
-              : order.agreement === 'DRAFT'
-                ? 'This order is still a buyer draft. No terms have been shared.'
-                : 'The accepted terms will appear here once recorded.'}
-          </div>
-        </Card>
-      )}
-
-      {supplierAccess && org ? (
-        <Card>
-          <CardHeader title="Supplier access" description={order.supplierId
-            ? 'A supplier is linked to this draft. They can view it once you share the order.'
-            : 'Invite the supplier for this order. They can claim the invitation now, but won’t see the draft until you share it.'} />
-          <div className="p-5">
-            <InvitationSection orgId={org.id} scope={{ kind: 'supplier', orderId: order.id }} canIssue={!order.supplierId} />
-          </div>
-        </Card>
-      ) : null}
-
       {org && me ? <OrderSigning order={order} org={org} me={me} /> : null}
 
-      <DeliveryWork
-        order={order}
-        actor={actor}
-        me={me}
-        receipts={receipts.data ?? []}
-        loading={receipts.isPending && hasTerms}
-        error={receipts.isError ? receipts.error : null}
-        onRetry={() => void receipts.refetch()}
-      />
+      <section aria-labelledby="order-sections-title" className="flex flex-col gap-3">
+        <div>
+          <h2 id="order-sections-title" className="text-[15px] font-semibold text-ink">Order sections</h2>
+          <p className="mt-0.5 text-[13px] text-ink-2">Open the section you need.</p>
+        </div>
 
-      <InvoiceWork
-        order={order}
-        actor={actor}
-        receipts={receipts.data ?? []}
-        invoices={{
-          rows: invoices.data ?? [],
-          loading: invoices.isPending && hasTerms,
-          error: invoices.isError ? invoices.error : null,
-          retry: () => void invoices.refetch()
-        }}
-        checks={{
-          rows: reconciliations.data ?? [],
-          loading: reconciliations.isPending && hasTerms,
-          error: reconciliations.isError ? reconciliations.error : null,
-          retry: () => void reconciliations.refetch()
-        }}
-      />
-
-      <Disputes
-        order={order}
-        actor={actor}
-        me={me}
-        receipts={receipts.data ?? []}
-        invoices={invoices.data ?? []}
-        checks={reconciliations.data ?? []}
-      />
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <Card>
-          <CardHeader title="Version history" description="Every recorded version of the terms, kept in order." />
-          <div className="p-5">
-            {order.versions.length ? (
-              <ol className="divide-y divide-line">
-                {order.versions.map((version) => (
-                  <li key={version.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0">
-                    <Badge tone={version.kind === 'amendment' ? 'warning' : 'neutral'} dot={false}>
-                      {version.kind === 'amendment' ? 'Amendment' : 'Terms'}
-                    </Badge>
-                    <span className="text-[13px] font-medium text-ink">Version {version.version}</span>
-                    <Mono title={version.commitment} className="ml-auto">
-                      {shortId(version.commitment, 12)}
-                    </Mono>
-                    <CopyButton value={version.commitment} label="Copy commitment" />
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="text-sm text-ink-2">No versions recorded yet. Versions appear after an acceptance is confirmed.</p>
-            )}
-          </div>
-        </Card>
-
-        <Card>
-          <CardHeader title="Activity" description="Recorded actions on this order." />
-          <div className="p-5">
-            {activity.isPending ? (
-              <div className="space-y-3">
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-2/3" />
-                <Skeleton className="h-4 w-1/2" />
+        <OrderSection id="terms" title="Order terms"
+          description={order.pendingTerms ? 'Amendment awaiting a decision' : order.draft ? 'Private draft' : order.terms ? `Version ${order.terms.version}` : 'No confirmed terms yet'}
+          initiallyOpen={Boolean(order.draft || order.pendingTerms) || order.agreement === 'PENDING_SUPPLIER'}>
+          {order.pendingTerms ? (
+            <Card>
+              <CardHeader title="Proposed amendment" description="A later version of the terms has been proposed and is waiting for a decision."
+                actions={<Badge tone="warning">Waiting for a decision</Badge>} />
+              <div className="p-5">
+                <CommitmentRow label="Version" value={`v${order.pendingTerms.version}`} commitment={order.pendingTerms.commitment} />
+                <TermsTable terms={order.pendingTerms.body} />
               </div>
-            ) : activity.isError ? (
-              <ErrorPanel error={activity.error} onRetry={() => void activity.refetch()} />
-            ) : activity.data?.length ? (
-              <ActivityList rows={activity.data} />
-            ) : (
-              <p className="text-sm text-ink-2">No activity recorded yet.</p>
-            )}
-          </div>
-        </Card>
-      </div>
+            </Card>
+          ) : null}
 
-      {auditorAccess && org ? (
-        <Card>
-          <CardHeader title="Order access" description="Auditors can read this order and its shared evidence. They do not join your organisation and cannot approve or edit records." />
-          <div className="flex flex-col gap-4 p-5">
-            <InvitationSection orgId={org.id} scope={{ kind: 'auditor', orderId: order.id }} />
-            <AuditorGrants orderId={order.id} orgId={org.id} />
-          </div>
-        </Card>
-      ) : null}
+          {order.draft ? (
+            <Card>
+              <CardHeader title="Draft terms" description="Private to the buyer organisation. Sharing and signing happen after the draft is reviewed."
+                actions={
+                  <div className="flex items-center gap-2">
+                    <Badge tone="neutral">Draft v{order.draftRevision}</Badge>
+                    {supplierAccess ? (
+                      <Link to={`/app/orders/${order.id}/edit`} className="inline-flex h-8 items-center rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-ink hover:bg-surface-2">
+                        Edit draft
+                      </Link>
+                    ) : null}
+                  </div>
+                } />
+              <div className="p-5"><TermsTable terms={order.draft} /></div>
+            </Card>
+          ) : order.terms ? (
+            <Card>
+              <CardHeader
+                title={order.agreement === 'PENDING_SUPPLIER' || order.agreement === 'DECLINED' ? 'Offered terms' : 'Current terms'}
+                description={order.agreement === 'PENDING_SUPPLIER' ? 'The buyer shared these terms. Review them before accepting or declining the offer.' : 'These are the current terms. A confirmed amendment creates a new version.'}
+                actions={<Badge tone="neutral">Version {order.terms.version}</Badge>} />
+              <div className="p-5">
+                <CommitmentRow label="Commitment" value={`Terms v${order.terms.version}`} commitment={order.terms.commitment} />
+                <TermsTable terms={order.terms.body} />
+                {previousTerms.length ? (
+                  <div className="mt-4">
+                    <HistoryDisclosure label="See previous terms" count={previousTerms.length}>
+                      <ol className="divide-y divide-line">
+                        {previousTerms.map((version) => (
+                          <li key={version.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0">
+                            <Badge tone="neutral" dot={false}>{version.kind === 'amendment' ? 'Amendment' : 'Terms'}</Badge>
+                            <span className="text-[13px] font-medium text-ink">Version {version.version}</span>
+                            <Mono title={version.commitment} className="ml-auto">{shortId(version.commitment, 12)}</Mono>
+                            <CopyButton value={version.commitment} label={`Copy version ${version.version} commitment`} className="size-11 sm:size-8" />
+                          </li>
+                        ))}
+                      </ol>
+                    </HistoryDisclosure>
+                  </div>
+                ) : null}
+              </div>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader title="Terms" description="No accepted terms are recorded for this order yet." />
+              <p className="px-5 py-8 text-sm text-ink-2">The accepted terms will appear here once recorded.</p>
+            </Card>
+          )}
+
+          {supplierAccess && org ? (
+            <Card>
+              <CardHeader title="Supplier access" description={order.supplierId
+                ? 'A supplier is linked to this draft. They can view it once you share the order.'
+                : 'Invite the supplier for this order. They can claim the invitation now, but won’t see the draft until you share it.'} />
+              <div className="p-5">
+                <InvitationSection orgId={org.id} scope={{ kind: 'supplier', orderId: order.id }} canIssue={!order.supplierId} />
+              </div>
+            </Card>
+          ) : null}
+        </OrderSection>
+
+        <OrderSection id="deliveries" title="Deliveries" description={fulfillmentStatus[order.fulfillment].label}>
+          <DeliveryWork order={order} actor={actor} me={me} receipts={receipts.data ?? []}
+            loading={receipts.isPending && hasTerms} error={receipts.isError ? receipts.error : null} onRetry={() => void receipts.refetch()} />
+        </OrderSection>
+
+        <OrderSection id="invoices" title="Invoices and checks" description={currentInvoiceCount ? `${plural(currentInvoiceCount, 'current invoice')} · ${reconciliationStatus[order.reconciliation].label}` : 'Invoice records and comparisons'}>
+          <InvoiceWork order={order} actor={actor} receipts={receipts.data ?? []} receiptsReady={receipts.isSuccess}
+            invoices={{
+              rows: invoices.data ?? [], loading: invoices.isPending && hasTerms, error: invoices.isError ? invoices.error : null,
+              retry: () => void invoices.refetch()
+            }}
+            checks={{
+              rows: reconciliations.data ?? [], loading: reconciliations.isPending && hasTerms, error: reconciliations.isError ? reconciliations.error : null,
+              retry: () => void reconciliations.refetch()
+            }} />
+        </OrderSection>
+
+        <OrderSection id="issues" title="Issues and resolutions"
+          description={order.reconciliation === 'RESOLUTION_PENDING' ? 'Resolution awaiting a decision' : order.reconciliation === 'UNDER_REVIEW' ? 'An issue needs attention' : 'Responses, evidence and decisions'}>
+          <Disputes order={order} actor={actor} me={me} receipts={receipts.data ?? []} invoices={invoices.data ?? []} checks={reconciliations.data ?? []} />
+        </OrderSection>
+
+        <OrderSection id="activity" title="Activity" description="Recorded actions and transaction details">
+          <Card>
+            <CardHeader title="Activity" description="Recorded actions on this order, including chain-authorised actions." />
+            <div className="p-5"><OrderActivity orderId={id} /></div>
+          </Card>
+        </OrderSection>
+
+        <OrderSection id="documents" title="Documents" description="Evidence attachments">
+          <OrderDocuments rows={documents.data ?? []} loading={documents.isPending && Boolean(order)} error={documents.isError ? documents.error : null}
+            onRetry={() => void documents.refetch()} />
+        </OrderSection>
+
+        {auditorAccess && org ? (
+          <OrderSection id="access" title="Order access" description="Manage read-only auditor access">
+            <Card>
+              <CardHeader title="Order access" description="Auditors can read this order and its shared evidence. They do not join your organisation and cannot approve or edit records." />
+              <div className="flex flex-col gap-4 p-5">
+                <InvitationSection orgId={org.id} scope={{ kind: 'auditor', orderId: order.id }} />
+                <AuditorGrants orderId={order.id} orgId={org.id} />
+              </div>
+            </Card>
+          </OrderSection>
+        ) : null}
+      </section>
 
       <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
         <Link to={ordersPath} className="-my-2 inline-flex items-center gap-1.5 self-start rounded py-2 text-[12.5px] font-medium text-ink-2 hover:text-ink">
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           {org ? 'Back to purchase orders' : 'Back to shared orders'}
         </Link>
-        <span className="min-w-0 font-mono text-[11.5px] break-all text-ink-3 sm:text-[12px]">Order ID {shortId(order.id, 12)}</span>
+        <details className="min-w-0 text-[12.5px] text-ink-2">
+          <summary className="w-fit cursor-pointer rounded py-3 font-medium hover:text-ink">Full order reference</summary>
+          <div className="mb-1 flex min-w-0 items-center gap-2">
+            <Mono className="break-all">{order.reference}</Mono>
+            <CopyButton value={order.reference} label="Copy full order reference" className="size-11 shrink-0 sm:size-8" />
+          </div>
+        </details>
       </div>
     </div>
   );
@@ -366,7 +329,7 @@ function CommitmentRow({ label, value, commitment }: { label: string; value: str
 }
 
 function lineTotal(line: Terms['lines'][number]) {
-  return String((BigInt(line.quantity) * BigInt(line.unitPriceMinor) + 500n) / 1000n);
+  return String(lineSubtotalMinor(line.quantity, line.unitPriceMinor));
 }
 
 function TermsTable({ terms }: { terms: Terms }) {
@@ -455,17 +418,76 @@ function TermsTable({ terms }: { terms: Terms }) {
   );
 }
 
-function ActivityList({ rows }: { rows: ActivityRecord[] }) {
+function OrderActivity({ orderId }: { orderId: string }) {
+  const [action, setAction] = useState('');
+  const [selected, setSelected] = useState<ActivityRecord | null>(null);
+  const activity = useQuery({
+    queryKey: ['activity', orderId, action],
+    queryFn: () => listActivity(orderId, { limit: 30, ...(action ? { action } : {}) })
+  });
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="w-full sm:w-[230px]">
+          <label htmlFor="activity-filter" className="sr-only">
+            Filter recorded activity
+          </label>
+          <Select id="activity-filter" value={action} onChange={(event) => setAction(event.target.value)}>
+            <option value="">All recorded actions</option>
+            {orderActivityActions.map((value) => (
+              <option key={value} value={value}>
+                {activityLabel(value)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        {action ? (
+          <Button variant="ghost" size="sm" onClick={() => setAction('')}>
+            Clear filter
+          </Button>
+        ) : null}
+      </div>
+
+      {activity.isPending ? (
+        <div className="space-y-3">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-4 w-1/2" />
+        </div>
+      ) : activity.isError ? (
+        <ErrorPanel error={activity.error} onRetry={() => void activity.refetch()} />
+      ) : activity.data?.length ? (
+        <ActivityList rows={activity.data} onSelect={setSelected} />
+      ) : (
+        <p className="text-sm text-ink-2">
+          {action ? 'No recorded activity matches this filter.' : 'No activity recorded yet.'}
+        </p>
+      )}
+
+      <Dialog
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title="Transaction detail"
+        description="The transaction recorded on-chain for this activity entry."
+      >
+        {selected ? <TransactionDetail row={selected} /> : null}
+      </Dialog>
+    </div>
+  );
+}
+
+function ActivityList({ rows, onSelect }: { rows: ActivityRecord[]; onSelect: (row: ActivityRecord) => void }) {
   return (
     <ol className="relative">
       {rows.map((row, index) => (
         <li key={row.id} className="relative flex gap-3 pb-4 last:pb-0">
           {index < rows.length - 1 ? <span className="absolute top-5 bottom-0 left-[5px] w-px bg-line" aria-hidden="true" /> : null}
           <span className="relative mt-1.5 size-2.5 shrink-0 rounded-full border border-line bg-surface" aria-hidden="true">
-            {row.tx_hash ? <span className="absolute inset-0.5 rounded-full bg-success" /> : null}
+            {row.tx_hash ? <span className={row.action === 'gno.unmatched' ? 'absolute inset-0.5 rounded-full bg-warning' : 'absolute inset-0.5 rounded-full bg-success'} /> : null}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[12.5px] leading-5 font-medium text-ink">{actionLabel(row.action)}</p>
+            <p className="text-[12.5px] leading-5 font-medium text-ink">{activityLabel(row.action)}</p>
             <p className="text-[11.5px] leading-4 text-ink-3">
               <span title={formatDateTime(row.created_at)}>{relativeTime(row.created_at)}</span>
               {row.tx_hash ? (
@@ -475,6 +497,15 @@ function ActivityList({ rows }: { rows: ActivityRecord[] }) {
                     {shortId(row.tx_hash, 8)}
                   </span>
                   {row.block_height ? <span className="ml-1">at {row.block_height}</span> : null}
+                  <span className="mx-1.5">·</span>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(row)}
+                    className="rounded font-medium text-primary hover:text-primary-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    aria-label={`View transaction details for ${activityLabel(row.action)}`}
+                  >
+                    Details
+                  </button>
                 </>
               ) : (
                 <>
@@ -487,5 +518,113 @@ function ActivityList({ rows }: { rows: ActivityRecord[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+function TransactionDetail({ row }: { row: ActivityRecord }) {
+  const unmatched = row.action === 'gno.unmatched';
+  return (
+    <div className="flex flex-col gap-4">
+      <dl className="grid grid-cols-[104px_minmax(0,1fr)] items-baseline gap-x-4 gap-y-3 text-[13px] leading-5">
+        <dt className="text-ink-2">Action</dt>
+        <dd className="font-medium text-ink">{activityLabel(row.action)}</dd>
+        <dt className="text-ink-2">Recorded</dt>
+        <dd className="text-ink">{formatDateTime(row.created_at)}</dd>
+        <dt className="text-ink-2">Transaction</dt>
+        <dd className="flex min-w-0 items-center gap-1">
+          <Mono className="break-all">{row.tx_hash}</Mono>
+          {row.tx_hash ? <CopyButton value={row.tx_hash} label="Copy transaction hash" /> : null}
+        </dd>
+        <dt className="text-ink-2">Block</dt>
+        <dd className="text-ink tabular">{row.block_height ?? '—'}</dd>
+        <dt className="text-ink-2">Position</dt>
+        <dd className="text-ink tabular">
+          {row.tx_index !== undefined && row.tx_index !== null ? `Transaction ${row.tx_index}` : '—'}
+          {row.event_index !== undefined && row.event_index !== null ? ` · Event ${row.event_index}` : ''}
+        </dd>
+        <dt className="text-ink-2">Status</dt>
+        <dd>
+          <Badge tone={unmatched ? 'warning' : 'success'} dot={false}>
+            {unmatched ? 'On-chain · Unmatched' : 'Confirmed in a block'}
+          </Badge>
+        </dd>
+      </dl>
+
+      {row.receipt ? (
+        <div>
+          <p className="mb-1.5 text-[12px] font-medium text-ink-3">Realm event proof</p>
+          <pre className="rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-[11.5px] leading-5 break-all whitespace-pre-wrap text-ink-2">
+            {String(row.receipt)}
+          </pre>
+        </div>
+      ) : null}
+
+      <p className="text-[12px] leading-5 text-ink-3">
+        {unmatched
+          ? 'Pactora saw this transaction on-chain but could not match it to a signing request. It did not advance this order.'
+          : 'A confirmed transaction proves which wallet authorised this action. It does not prove that a delivery, invoice or claim is accurate.'}
+      </p>
+    </div>
+  );
+}
+
+function OrderDocuments({
+  rows,
+  loading,
+  error,
+  onRetry
+}: {
+  rows: DocumentRecord[];
+  loading: boolean;
+  error: unknown;
+  onRetry: () => void;
+}) {
+  return (
+    <Card>
+      <CardHeader
+        title="Documents"
+        description="Private files for this order. Access is limited to the owning organisation and authorised viewers of shared records."
+      />
+      <div className="p-5">
+        {loading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        ) : error ? (
+          <ErrorPanel error={error} onRetry={onRetry} />
+        ) : rows.length === 0 ? (
+          <p className="text-sm text-ink-2">
+            No documents recorded yet. Evidence attached to deliveries, invoices or issues appears here.
+          </p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {rows.map((row) => (
+              <li key={row.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:gap-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] leading-5 font-medium break-all text-ink">{row.filename}</p>
+                  <p className="mt-0.5 text-[11.5px] leading-4 text-ink-3">
+                    {formatBytes(row.size)} · {formatDate(row.created_at)} ·{' '}
+                    <span className="font-mono" title={row.sha256}>
+                      {shortId(row.sha256, 12)}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-[11.5px] text-ink-3">
+                    {row.ready ? 'Stored and integrity-checked' : 'Upload did not finish; no file is available.'}
+                  </p>
+                </div>
+                <div className="shrink-0">
+                  {row.ready ? (
+                    <EvidenceDownload id={row.id} filename={row.filename} />
+                  ) : (
+                    <Badge tone="warning">Incomplete upload</Badge>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Card>
   );
 }

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BrandMark } from '@/components/app-shell';
+import { BrandLogo } from '@/components/brand';
 import { useDocumentTitle } from '@/components/states';
 
 export function NotFoundPage() {
@@ -7,9 +7,8 @@ export function NotFoundPage() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <header className="mx-auto flex w-full max-w-[1040px] items-center px-5 py-5 sm:px-8">
-        <Link to="/" className="flex items-center gap-2.5 rounded-md" aria-label="Pactora home">
-          <BrandMark className="size-7" />
-          <span className="text-[15px] font-semibold tracking-[-0.015em] text-ink">Pactora</span>
+        <Link to="/" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora home">
+          <BrandLogo />
         </Link>
       </header>
       <main className="mx-auto flex w-full max-w-[560px] flex-1 flex-col justify-center px-5 pb-24 sm:px-8">

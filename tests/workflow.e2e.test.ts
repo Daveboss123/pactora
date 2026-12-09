@@ -151,7 +151,7 @@ test('PostgreSQL + real local Gno: two businesses sign, reconcile, resolve and r
         assert.equal((await report(u,current,hash)).status,'SUBMITTED');
         if (current.signing.args[1]==='register') assert.equal((await report(u,current,hash)).status,'SUBMITTED');
       }
-      await syncOnce(db,c,rpc);
+      await syncOnce(db,c,rpc,20,'catch-up');
       const verified=await get<Intent>(`/signing-intents/${current.id}`,u);
       assert.equal(verified.status,'CONFIRMED',`Expected verified ${current.signing.args[1]} (reason: ${verified.reason ?? 'none'})`);
       assert.equal(verified.txHash,hash);

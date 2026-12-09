@@ -135,6 +135,17 @@ export function isFinalIntent(intent: SigningIntent) {
   return intent.status === 'CONFIRMED' || intent.status === 'EXPIRED';
 }
 
+export async function listRegistrationIntents(orgId: string) {
+  const registrations: SigningIntent[] = [];
+  let after: string | undefined;
+  for (;;) {
+    const page = await listSigningIntents({ after, limit: 100 });
+    registrations.push(...page.filter(({ preview }) => preview.organizationId === orgId && preview.action === 'register'));
+    if (page.length < 100) return registrations;
+    after = page.at(-1)?.id;
+  }
+}
+
 const markerKey = (id: string) => `pactora:wallet-attempt:${id}`;
 
 export function attemptedHere(id: string) {
@@ -169,7 +180,8 @@ function relevant(intent: SigningIntent, request: PrepareRequest) {
   const { organizationId, orderId, revision } = intent.preview;
   switch (request.scope) {
     case 'wallet': return !organizationId && !orderId && intent.signing.signer === request.address;
-    case 'organization': return !orderId && organizationId === request.orgId && revision === ('revision' in request.input ? request.input.revision : 0);
+    case 'organization': return !orderId && organizationId === request.orgId && revision === ('revision' in request.input ? request.input.revision : 0) &&
+      (request.input.kind !== 'register' || (intent.preview.action === 'register' && intent.signing.signer === request.input.wallet));
     case 'order': return orderId === request.orderId && organizationId === request.input.orgId && revision === request.input.revision;
   }
 }

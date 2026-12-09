@@ -14,8 +14,9 @@ import { IntentBadge, modeLabels, roleLabels } from '@/components/status';
 import { Badge, Button, Card, CardHeader, CopyButton, Field, Input, Mono, Select } from '@/components/ui';
 import { OrganisationFields, draftFromProfile, toProfile, validateProfile } from '@/components/org-fields';
 import type { ProfileDraft } from '@/components/org-fields';
-import { RegistrationControls, SignatoriesSection, UnlinkWalletControl, WalletLinkControls } from '@/components/wallet-settings';
+import { SignatoriesSection, SupplierPromotionControls, UnlinkWalletControl, WalletLinkControls } from '@/components/wallet-settings';
 import { OwnershipSection } from '@/components/ownership';
+import { SigningSetup } from '@/components/signing-setup';
 
 export function SettingsPage() {
   const { org, me } = useWorkspace();
@@ -24,7 +25,7 @@ export function SettingsPage() {
   const detailed = useQuery({
     queryKey: ['organization', org.id],
     queryFn: () => getOrganization(org.id),
-    enabled: !org.scoped_order_id
+    enabled: !org.scoped_order_id || (org.role === 'owner' && chainRegistered(org))
   });
   const ownershipOrg = detailed.data ?? org;
 
@@ -45,6 +46,8 @@ export function SettingsPage() {
         description="Business details, team access, signing wallets and the health of this organisation's chain record."
       />
 
+      {org.role === 'owner' ? <SigningSetup key={org.id} org={org} me={me} /> : null}
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-6">
           <OrganisationSection key={`org-${org.id}`} org={org} />
@@ -55,7 +58,9 @@ export function SettingsPage() {
         </div>
         <div className="flex flex-col gap-6">
           <AccountSection key={`account-${me.id}`} me={me} />
-          <WalletSection me={me} />
+          <div id="signing-wallets" tabIndex={-1} className="scroll-mt-20">
+            <WalletSection me={me} ownerBindingId={ownershipOrg.owner_binding_id} />
+          </div>
           <ChainSection key={`chain-${org.id}`} org={org} me={me} />
         </div>
       </div>
@@ -174,7 +179,7 @@ function AccountSection({ me }: { me: Me }) {
 
   return (
     <Card>
-      <CardHeader title="Your account" description="The person account you signed in with." />
+      <CardHeader title="Your Pactora account" description="You can switch between organisations this email belongs to without changing who is signed in." />
       <div className="p-5">
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
           <FormError>{error}</FormError>
@@ -200,10 +205,10 @@ function AccountSection({ me }: { me: Me }) {
   );
 }
 
-function WalletSection({ me }: { me: Me }) {
+function WalletSection({ me, ownerBindingId }: { me: Me; ownerBindingId?: string | null }) {
   return (
     <Card>
-      <CardHeader title="Signing wallets" description="Wallets linked to your account. Pactora never stores a private key." />
+      <CardHeader title="Signing wallets" description="These wallets are linked to your Pactora account, not to this browser profile. Each organisation grants signing authority separately." />
       <div className="flex flex-col gap-4 p-5">
         {me.wallets.length === 0 ? (
           <div className="flex gap-3">
@@ -223,8 +228,11 @@ function WalletSection({ me }: { me: Me }) {
                     {truncateMiddle(wallet.address, 16, 8)}
                   </Mono>
                   <p className="mt-0.5 text-[11.5px] text-ink-3">Linked {formatDate(wallet.linked_at)}</p>
+                  {wallet.active && wallet.id === ownerBindingId ? (
+                    <p className="mt-1 text-xs font-medium text-ink-2">Confirmed owner wallet for this organisation</p>
+                  ) : null}
                 </div>
-                {wallet.active ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Inactive</Badge>}
+                {wallet.active ? <Badge tone="success">Linked</Badge> : <Badge tone="neutral">Inactive</Badge>}
                 <CopyButton value={wallet.address} label="Copy wallet address" />
                 <UnlinkWalletControl wallet={wallet} />
               </li>
@@ -409,13 +417,10 @@ function ChainSection({ org, me }: { org: Organization; me: Me }) {
           ) : null}
         </Details>
 
-        {!registered ? (
-          <p className="mt-3 border-t border-line pt-3 text-[11.5px] leading-5 text-ink-2">
-            Registering the organisation requires a wallet signature from its owner. Until then, orders can be drafted but
-            approvals cannot be recorded on-chain.
-          </p>
+        {!registered && org.role !== 'owner' ? (
+          <p className="mt-3 border-t border-line pt-3 text-[11.5px] leading-5 text-ink-2">The organisation owner must finish signing setup before approvals can be confirmed.</p>
         ) : null}
-        <RegistrationControls org={org} me={me} />
+        <SupplierPromotionControls org={org} me={me} />
 
         {manage ? (
           <div className="mt-4 border-t border-line pt-4">

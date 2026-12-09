@@ -55,7 +55,7 @@ export class RpcChain implements Chain {
 
   private async rpc(method: string, params: Record<string, string> = {}) {
     const result = await this.fetcher(this.c.GNO_RPC_URL, {
-      method: 'POST', headers: {'content-type': 'application/json'}, redirect: 'error', signal: AbortSignal.timeout(7000),
+      method: 'POST', headers: {'content-type': 'application/json'}, redirect: 'error', signal: AbortSignal.timeout(25_000),
       body: JSON.stringify({jsonrpc: '2.0', id: 1, method, params})
     });
     if (!result.ok) throw new Error(`Gno RPC HTTP ${result.status}`);

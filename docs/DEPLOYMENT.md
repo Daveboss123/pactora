@@ -39,6 +39,31 @@ Raw evidence, including every action, actor, hash and height, is in [onyx-accept
 3. Set `PACTORA_ONYX_DATABASE_URL` to a disposable database, plus `PACTORA_ONYX_DEPLOY_HEIGHT`, `PACTORA_ONYX_DEPLOY_HASH` and `PACTORA_ACCEPT_SYNTHETIC_ONYX=yes`. The script refuses to run without all four.
 4. Run `node scripts/accept-onyx.mjs`. It writes evidence with `flag:'wx'` so an earlier record is never silently overwritten.
 
+## Gate 7: installed-wallet browser QA
+
+Reuse the deployed Onyx realm with a separate local QA database and document directory. Set `APP_ORIGIN` to the exact browser origin and proxy `/api` to the local API port. The [browser QA guide](ONYX_BROWSER_QA.md) has the two-wallet walkthrough. This process does not deploy a new realm or overwrite the Gate 5 evidence.
+
+The [8 December browser QA evidence](ONYX_BROWSER_RESULTS.md) records 14 confirmed actions and final closure acceptance at height `1713543`. One verified login operated two organisations with different wallets. A hosted run with independent accounts is a separate release check.
+
+This workspace uses `http://localhost:5173` and loopback API port `3004`. On 8 December 2026 the QA stack restarted with the existing account and workspace preserved. No wallet bindings, signing intents, chain operations or on-chain organisation/order records existed. The unused QA cursor was set near a recent RPC height (`1702684`); the worker then caught up normally. Once signing has started, **resume from the durable cursor without jumping past unprocessed blocks**. An HTTP health response proves database readiness, not a caught-up indexer or any wallet confirmation.
+
+If a signed request is `UNKNOWN` while **Network health** shows indexer lag, check the last verified block time against the time of signing. The worker reads ahead by at most four blocks but still applies only contiguous, verified heights. Keep the original request and wait for its verified result. In the meantime, test the inbox, supplier search, or preview/download for an already available document; do not change the pending issue’s invoice or attempt a dependent signature.
+
+## Mail delivery
+
+`mailer()` in `apps/api/src/auth.ts` has two transports:
+
+- **SMTP** when `SMTP_URL` is set. `smtps://` uses implicit TLS (normally 465); `smtp://` requires STARTTLS (normally 587). `MAIL_FROM` is mandatory and is the `From` header, so it must be an address the provider authorises. User and password live in the URL and must be percent-encoded. Verify before relying on it:
+
+  ```
+  node --env-file=.env scripts/mail-check.mjs --verify-only
+  ```
+
+  To send a single test message, replace `--verify-only` with an address you control. An accepted message is not proof that it landed in the inbox. Startup checks the connection and logs `mail_transport_verified` or `mail_transport_unverified`; authentication mail failure logs omit the URL, address and token. Keep the credentials outside Git and shared/synced folders. Rotate an app password if it has been shared.
+- **Local drop folder** when `SMTP_URL` is empty and `NODE_ENV` is not `production`: one JSON file per message in `DEV_MAIL_DIR`. Do not use this in production. Without a provider, email cannot arrive in the recipient’s inbox.
+
+Notification email for purchase updates reuses the same transport (`apps/api/src/notifications.ts`) and is only dispatched when `SMTP_URL` is set, so a local stack with no provider still records in-app notifications and simply skips mail.
+
 ## Before hosted use
 
-Hosted SMTP, a private bucket, TLS/reverse proxy, shared rate limiting, multi-instance workers, alerting and backup restore are explicitly deferred with the rest of section 3 in [DEFERRED_AFTER_FRONTEND](DEFERRED_AFTER_FRONTEND.md). The current Onyx deployment is a competition acceptance environment, not a production service.
+The local Onyx QA API was configured with SMTP: the provider accepted one test message and startup reported `mail_transport_verified`. Inbox delivery was not independently checked. Hosted delivery, a private bucket, TLS/reverse proxy, shared rate limiting, multi-instance workers, alerting and backup restore remain deferred in [DEFERRED_AFTER_FRONTEND](DEFERRED_AFTER_FRONTEND.md). The current Onyx deployment is a competition acceptance environment, not a production service.

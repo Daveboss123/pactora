@@ -11,6 +11,10 @@ Calm, precise business software. Close in spirit to Shopify Admin, Stripe Dashbo
 - No gradients, glassmorphism, neon, coin motifs or animated backgrounds.
 - Motion is short and functional; respect `prefers-reduced-motion`.
 
+### Brand
+
+Use the supplied blue ribbon emblem and navy Pactora wordmark together on public, authentication and workspace headers. Use the emblem on its own in the collapsed sidebar, loading states and browser tab. The original ribbon lighting stays inside the artwork; do not extend it to backgrounds or UI controls. The cropped web assets live in `apps/web/public/brand`, and `apps/web/src/components/brand.tsx` defines the shared sizing and text alternatives.
+
 ## Colour tokens
 
 | Token | Value | Use |
@@ -60,6 +64,7 @@ Built with React, Tailwind and shadcn-style primitives where needed.
 - Evidence: file uploader with digest/size feedback, attachment list, preview/download.
 - Wallet: connection state, signing panel, transaction status, explorer link.
 - States: skeleton loading, empty, permission-denied, error with retry, offline/indexing notice.
+- Order pages keep status and order actions above collapsible sections. Show the current record first inside an open section; use counted **See previous…** disclosures for older terms, superseded invoices and earlier checks. Keep a proposal awaiting a decision separate from history.
 
 ### Status vocabulary
 

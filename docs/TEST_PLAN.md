@@ -22,12 +22,28 @@ Run actual format, lint and GnoVM tests in `contracts/gno/realm`, followed by th
 
 `npm test` with a disposable database: **6 passed, 0 failed, 0 skipped** (five unit tests and the signed end-to-end suite). A recorded run closed at block `65` with 14 independently verified order transitions; each run uses a fresh in-memory chain. These are local artefacts.
 
+The 8 December 2026 regression (`node --test dist/tests/**/*.test.js` with a disposable loopback `PACTORA_TEST_DATABASE_URL`) again passed **6 tests, 0 skipped** and verified 14 local transitions. The API typecheck and web production build passed. This did not rerun the Gno contract unit suite or broadcast anything on Onyx.
+
+Catch-up regression: `npm run build` and the same disposable-database test command passed **7 tests, 0 skipped**, including the signed local workflow in read-ahead mode. An isolated database test forced a middle block to fail after later heights returned; only the earlier contiguous block was stored, and retry resumed at the failed height. No Onyx signing or cursor reset was performed.
+
+## Browser regression
+
+`scripts/browser-signed.mjs` is a Windows/WSL local test. Build both the API and web app first. Set `PACTORA_PLAYWRIGHT` to a local Playwright module path, `PACTORA_CHROMIUM` to a Chromium executable and `PACTORA_AXE` to the local `axe-core` script. Run `node --env-file=.env scripts/browser-signed.mjs` from the root with a disposable loopback database connection and free ports `3002`, `5180` and `36663`. The test starts the API and preview in isolation, creates a temporary database schema and uses local test wallets. It does not use a configured SMTP provider, Adena or Onyx.
+
+8 December 2026: the expanded browser suite passed the two-wallet local workflow, pending-intent API restart and `UNKNOWN` safety, draft conflicts, notification reads, activity filters, dialog keyboard focus, PNG preview/download, supplier search and the sampled 390/1440 px accessibility and overflow checks.
+
+`node --env-file=.env scripts/browser-signed.mjs --registration-recovery` passed the focused guided setup regression. With two locally confirmed wallet links on one test account, a wrong Adena selection did not create a request; the retired reservation blocked switching wallets until the worker verified expiry; the replacement registration then confirmed; and the original wallet stayed linked because it owned another organisation. Pending Settings passed the 390/1440 px accessibility and overflow checks. No user wallet or Onyx transaction was used.
+
+The full browser suite also passed after the order layout change. It opened the delivery, invoice, issue, activity and document sections as needed, verified previous versions stayed closed until opened by keyboard, and confirmed both closure signatures on local `gnodev`. Focused synthetic browser checks at 390 and 1440 px also covered the closure form's section link, multiple current invoices, a reused check and underlined notification links. These tests did not modify the Onyx QA order.
+
+After the account-context change, the web build and full local signed-browser suite passed again. A focused browser fixture at 390 and 1440 px verified that switching between two memberships kept the signed-in email unchanged, selected the correct owner wallet for the active organisation, and marked that wallet in Settings without page overflow.
+
 ## Onyx acceptance
 
-`scripts/accept-onyx.mjs` deployed realm `gno.land/r/g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8/pactora`, ran the same 14-transition workflow with two funded Onyx wallets, re-read every event from committed blocks, verified each realm `Proof`, and queried the final `COMPLETED|14|2|…|0|0` snapshot. Evidence is in [onyx-acceptance.json](onyx-acceptance.json) and [DEPLOYMENT](DEPLOYMENT.md).
+`scripts/accept-onyx.mjs` ran the 14-transition workflow against the deployed realm `gno.land/r/g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8/pactora` with two funded Onyx wallets, re-read every event from committed blocks, verified each realm `Proof`, and queried the final `COMPLETED|14|2|…|0|0` snapshot. Evidence is in [onyx-acceptance.json](onyx-acceptance.json) and [DEPLOYMENT](DEPLOYMENT.md). The separate [installed-wallet browser results](ONYX_BROWSER_RESULTS.md) record 14 confirmed order actions through closure on Onyx and explicitly distinguish this single-login test from the remaining separate-account QA.
 
 ## Still not proven by these tests
 
 - Hosted SMTP, private object storage, reverse-proxy/TLS, shared rate limiting, multi-instance workers and backup restore are deferred with [section 3](DEFERRED_AFTER_FRONTEND.md).
-- Load, penetration, browser accessibility and retention/deletion behaviour.
+- Full manual accessibility, load, penetration and retention/deletion checks. Browser automation results and remaining limitations are in [frontend status](FRONTEND_STATUS.md).
 - Real customer data or customer wallets. No test or script may use them.

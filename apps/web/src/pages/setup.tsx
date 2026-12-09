@@ -7,7 +7,7 @@ import { errorMessage, isUnauthorised, listOrganizations, me } from '@/lib/api';
 import { createOrganization } from '@/lib/api';
 import type { OrgMode, Organization } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { BrandMark } from '@/components/app-shell';
+import { BrandLogo, BrandMark } from '@/components/brand';
 import { FormError, Notice, useDocumentTitle } from '@/components/states';
 import { Button } from '@/components/ui';
 import { OrganisationFields, defaultProfile, toProfile, validateProfile } from '@/components/org-fields';
@@ -40,7 +40,7 @@ export function SetupPage() {
   if (meQuery.isPending || organizationsQuery.isPending) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas" role="status" aria-label="Loading">
-        <BrandMark className="size-7" />
+        <BrandMark />
       </div>
     );
   }
@@ -74,9 +74,8 @@ export function SetupPage() {
     <div className="min-h-screen bg-canvas">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-16 w-full max-w-[1040px] items-center justify-between px-5 sm:px-8">
-          <Link to="/app" className="flex items-center gap-2.5 rounded-md" aria-label="Pactora workspace">
-            <BrandMark className="size-7" />
-            <span className="text-[15px] font-semibold tracking-[-0.015em] text-ink">Pactora</span>
+          <Link to="/app" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora workspace">
+            <BrandLogo />
           </Link>
           {existing.length ? (
             <Link to="/app" className="rounded-md text-[13px] font-medium text-ink-2 hover:text-ink">

@@ -11,7 +11,7 @@ import type { AffectedRecord, Narrative, RaiseDetails, ResolutionDetails } from 
 import type { InvoiceRecord, Me, OrderDetail, ReceiptRecord, ReconciliationRecord, Terms } from '@/lib/types';
 import type { OrderActor } from '@/lib/order-operations';
 import { EvidenceDownload, EvidenceField, useEvidenceDraft } from './evidence';
-import { SigningWalletField, usePrepareSigning, useSigningWallet } from './prepare-signing';
+import { SigningWalletField, useOrganisationSigningWallet, usePrepareSigning } from './prepare-signing';
 import { ErrorPanel, FormError, Notice } from './states';
 import { Badge, Button, Card, CardHeader, Field, Input, Select, Textarea } from './ui';
 
@@ -181,7 +181,7 @@ function RaiseForm({ order, actor, me, terms, receipts, invoices, checks, onCanc
   order: OrderDetail; actor: OrderActor; me: Me; terms: Terms;
   receipts: ReceiptRecord[]; invoices: InvoiceRecord[]; checks: ReconciliationRecord[]; onCancel: () => void;
 }) {
-  const wallet = useSigningWallet(me.wallets);
+  const wallet = useOrganisationSigningWallet(me.wallets, actor.org);
   const request = usePrepareSigning();
   const evidence = useEvidenceDraft(order.id, actor.org.id);
   const usable = checks.filter((row) => row.result.issues.length);
@@ -193,12 +193,14 @@ function RaiseForm({ order, actor, me, terms, receipts, invoices, checks, onCanc
   const [invalid, setInvalid] = useState('');
   const busy = request.busy;
 
-  const options = [
-    ...terms.lines.map((line) => ({ value: `order:${line.sku}`, label: `Order line ${line.sku}` })),
-    ...receipts.map((receipt) => ({ value: `receipt:${receipt.id}`, label: `Receiving report ${receipt.body.reference}` })),
-    ...invoices.map((invoice) => ({ value: `invoice:${invoice.id}`, label: `Invoice ${invoice.body.number} v${invoice.version}` }))
-  ];
-  const selected = affected || options[0]?.value || '';
+  const invoiceOption = (invoice: InvoiceRecord) => ({ value: `invoice:${invoice.id}`, label: `Invoice ${invoice.body.number} v${invoice.version}` });
+  const optionGroups = [
+    { label: 'Order lines', options: terms.lines.map((line) => ({ value: `order:${line.sku}`, label: `Order line ${line.sku}` })) },
+    { label: 'Receiving reports', options: receipts.map((receipt) => ({ value: `receipt:${receipt.id}`, label: `Receiving report ${receipt.body.reference}` })) },
+    { label: 'Current invoices', options: invoices.filter((invoice) => invoice.current).map(invoiceOption) },
+    { label: 'Previous invoice versions', options: invoices.filter((invoice) => !invoice.current).map(invoiceOption) }
+  ].filter(({ options }) => options.length);
+  const selected = affected || optionGroups[0]?.options[0]?.value || '';
   const check = usable.find((row) => row.id === checkId);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -240,7 +242,11 @@ function RaiseForm({ order, actor, me, terms, receipts, invoices, checks, onCanc
           </Field>
           <Field label="About">
             <Select name="affected" value={selected} onChange={(event) => setAffected(event.target.value)}>
-              {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              {optionGroups.map(({ label, options }) => (
+                <optgroup key={label} label={label}>
+                  {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </optgroup>
+              ))}
             </Select>
           </Field>
         </div>
@@ -285,7 +291,7 @@ function RaiseForm({ order, actor, me, terms, receipts, invoices, checks, onCanc
 function RespondForm({ order, actor, me, caseId, onFeedback }: {
   order: OrderDetail; actor: OrderActor; me: Me; caseId: string; onFeedback: (text: string) => void;
 }) {
-  const wallet = useSigningWallet(me.wallets);
+  const wallet = useOrganisationSigningWallet(me.wallets, actor.org);
   const request = usePrepareSigning();
   const evidence = useEvidenceDraft(order.id, actor.org.id);
   const [summary, setSummary] = useState('');
@@ -326,7 +332,7 @@ function RespondForm({ order, actor, me, caseId, onFeedback }: {
 function ResolutionForm({ order, actor, me, caseId, onFeedback }: {
   order: OrderDetail; actor: OrderActor; me: Me; caseId: string; onFeedback: (text: string) => void;
 }) {
-  const wallet = useSigningWallet(me.wallets);
+  const wallet = useOrganisationSigningWallet(me.wallets, actor.org);
   const request = usePrepareSigning();
   const evidence = useEvidenceDraft(order.id, actor.org.id);
   const [outcome, setOutcome] = useState<ResolutionDetails['outcome']>('replace');
@@ -388,7 +394,7 @@ function ResolutionForm({ order, actor, me, caseId, onFeedback }: {
 function Decision({ order, actor, me, caseId, onFeedback }: {
   order: OrderDetail; actor: OrderActor; me: Me; caseId: string; onFeedback: (text: string) => void;
 }) {
-  const wallet = useSigningWallet(me.wallets);
+  const wallet = useOrganisationSigningWallet(me.wallets, actor.org);
   const request = usePrepareSigning();
   const [invalid, setInvalid] = useState('');
   if (!wallet.address || !chainRegistered(actor.org)) return <WalletNotice />;

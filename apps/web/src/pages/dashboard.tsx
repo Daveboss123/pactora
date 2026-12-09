@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, FileText, Plus } from 'lucide-react';
 import { listOrders, listWorkQueue } from '@/lib/api';
 import { chainRegistered } from '@/lib/signing';
-import { plural, relativeTime } from '@/lib/format';
+import { displayOrderReference, plural, relativeTime } from '@/lib/format';
 import type { OrderSummary, WorkItem } from '@/lib/types';
 import { canCreateOrder, useWorkspace } from '@/components/app-shell';
 import { ErrorPanel, LoadingTable, Notice, PageHeader, useDocumentTitle } from '@/components/states';
@@ -187,7 +187,7 @@ export function DashboardPage() {
                     className="grid gap-2.5 px-4 py-3.5 transition-colors hover:bg-canvas/80 sm:grid-cols-[304px_minmax(0,1fr)_150px_16px] sm:items-center sm:gap-4"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-mono text-[12.5px] font-medium text-ink">{item.public_reference}</p>
+                      <p title={item.public_reference} className="truncate font-mono text-[12.5px] font-medium text-ink">{displayOrderReference(item.public_reference)}</p>
                       <p className="mt-0.5 text-[11.5px] text-ink-3">{item.side === 'buyer' ? 'Buying' : 'Selling'}</p>
                     </div>
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -250,7 +250,7 @@ function RecentOrders({ rows }: { rows: OrderSummary[] }) {
         {rows.map((row) => (
           <li key={row.id}>
             <Link to={`/app/orders/${row.id}`} className="block px-4 py-3">
-              <p className="font-mono text-[12.5px] font-medium break-all text-primary">{row.public_reference}</p>
+              <p title={row.public_reference} className="font-mono text-[12.5px] font-medium break-all text-primary">{displayOrderReference(row.public_reference)}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <AgreementBadge value={row.agreement} />
                 {row.sync_conflict ? <Badge tone="danger">Paused</Badge> : null}
@@ -276,8 +276,8 @@ function RecentOrders({ rows }: { rows: OrderSummary[] }) {
           {rows.map((row) => (
             <Tr key={row.id}>
               <Td className="whitespace-nowrap">
-                <Link to={`/app/orders/${row.id}`} className="font-mono text-[12.5px] font-medium text-primary hover:text-primary-strong">
-                  {row.public_reference}
+                <Link to={`/app/orders/${row.id}`} title={row.public_reference} className="font-mono text-[12.5px] font-medium text-primary hover:text-primary-strong">
+                  {displayOrderReference(row.public_reference)}
                 </Link>
               </Td>
               <Td>

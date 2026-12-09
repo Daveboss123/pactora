@@ -3,7 +3,8 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-d
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isUnauthorised, listAuditOrders, listOrganizations, me } from '@/lib/api';
 import { signOut } from '@/lib/auth';
-import { BrandMark } from '@/components/app-shell';
+import { displayOrderReference } from '@/lib/format';
+import { BrandLogo } from '@/components/brand';
 import { ErrorPanel, FormError, PageHeader, useDocumentTitle } from '@/components/states';
 import { AgreementBadge } from '@/components/status';
 import { Button, Card } from '@/components/ui';
@@ -38,8 +39,8 @@ export function AuditLayout() {
       <a href="#main" className="sr-only-focusable fixed top-3 left-3 z-50 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white">Skip to content</a>
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[1040px] items-center justify-between gap-3 px-4 py-2 sm:px-6">
-          <Link to="/audit" className="inline-flex min-h-11 items-center gap-2.5 rounded-md text-sm font-semibold text-ink" aria-label="Pactora shared orders">
-            <BrandMark /> Pactora
+          <Link to="/audit" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora shared orders">
+            <BrandLogo />
           </Link>
           {account.isSuccess ? <Button variant="ghost" loading={busy} onClick={() => void leave()}>Sign out</Button> : null}
         </div>
@@ -77,7 +78,7 @@ export function AuditOrdersPage() {
               {rows.map((row) => (
                 <li key={row.id}>
                   <Link to={`/audit/orders/${row.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md px-4 py-3.5 hover:bg-surface-2">
-                    <span className="min-w-0 font-mono text-[13px] break-all text-ink">{row.public_reference}</span>
+                    <span title={row.public_reference} className="min-w-0 font-mono text-[13px] break-all text-ink">{displayOrderReference(row.public_reference)}</span>
                     <AgreementBadge value={row.agreement} />
                   </Link>
                 </li>

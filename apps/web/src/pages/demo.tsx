@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, Check, CircleAlert, FileText, Info, PackageCheck, ReceiptText, ShieldCheck } from 'lucide-react';
-import { BrandMark } from '@/components/app-shell';
+import { BrandLogo } from '@/components/brand';
+import { OnyxEvidence } from '@/components/onyx-evidence';
 import { useDocumentTitle } from '@/components/states';
-import { Badge } from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
+import { showcaseOnly } from '@/lib/release-mode';
 import { cn } from '@/lib/utils';
 
 type Perspective = 'buyer' | 'supplier';
@@ -93,13 +95,26 @@ const steps = [
   }
 ] as const;
 
+const chainRole = {
+  terms: 'The realm enforces which wallet can offer or accept the exact revision. Only a commitment to the private terms goes on-chain.',
+  delivery: 'The realm records the signed receipt and the counterparty’s decision. It cannot tell whether goods physically arrived.',
+  invoice: 'Pactora checks prices and quantities off-chain. If the parties dispute a difference, an authorised wallet signs a commitment to that issue.',
+  resolution: 'Resolution and closure each require the other organisation’s approval. The realm rejects an incorrect signer, stale revision or expired request.'
+};
+
 export function DemoPage() {
-  useDocumentTitle('Guided tour · sample data');
+  useDocumentTitle('Judge walkthrough and Onyx evidence');
+  const { hash } = useLocation();
   const [perspective, setPerspective] = useState<Perspective>('buyer');
   const [active, setActive] = useState(steps[0].id as string);
   const step = steps.find((row) => row.id === active) ?? steps[0];
+  const stepIndex = steps.indexOf(step);
   const view = perspective === 'buyer' ? step.buyer : step.supplier;
   const StepIcon = step.icon;
+
+  useEffect(() => {
+    if (hash === '#walkthrough' || hash === '#onyx-proof') document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [hash]);
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -109,13 +124,12 @@ export function DemoPage() {
 
       <header className="sticky top-0 z-40 border-b border-line bg-canvas/95">
         <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center gap-4 px-5 sm:px-8">
-          <Link to="/" className="flex items-center gap-2.5 rounded-md" aria-label="Pactora home">
-            <BrandMark className="size-7" />
-            <span className="text-[15px] font-semibold tracking-[-0.015em] text-ink">Pactora</span>
+          <Link to="/" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora home">
+            <BrandLogo />
           </Link>
           <span className="hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
           <span className="hidden text-[13px] text-ink-2 sm:block">Guided tour</span>
-          <div className="ml-auto flex items-center gap-2">
+          {showcaseOnly ? <span className="ml-auto text-xs text-ink-2">Read-only preview</span> : <div className="ml-auto flex items-center gap-2">
             <Link to="/sign-in" className="hidden rounded-md px-3 py-2 text-[13px] font-medium text-ink-2 hover:text-ink sm:block">
               Sign in
             </Link>
@@ -125,7 +139,7 @@ export function DemoPage() {
             >
               Create account
             </Link>
-          </div>
+          </div>}
         </div>
       </header>
 
@@ -141,18 +155,16 @@ export function DemoPage() {
             Follow one purchase order from agreed terms to a closed issue.
           </h1>
           <p className="mt-4 max-w-[62ch] text-[15px] leading-[26px] text-ink-2">
-            This is the same order seen from both sides. Switch perspective to see what the buyer and the supplier each
-            record, check and sign. Every name, amount and reference on this page is illustrative.
+            An invoice overcharges for one item. Follow four steps to see how the buyer finds the difference, the supplier corrects it, and both sides sign closure.
           </p>
 
-          <div className="mt-7 flex items-start gap-3 rounded-md border border-info/25 bg-info-soft px-4 py-3.5">
-            <Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
-            <p className="text-[12.5px] leading-5 text-ink-2">
-              <span className="font-medium text-ink">Nothing here is a live record.</span> The tour makes no network requests
-              and shows no transaction hashes or confirmations. In the product, each approval is signed by an authorised
-              wallet and a record advances only after the network confirms it.
-            </p>
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            <a href="#walkthrough" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-strong">
+              Start the walkthrough <ArrowRight className="size-4" aria-hidden="true" />
+            </a>
+            <a href="#onyx-proof" className="inline-flex min-h-11 items-center rounded-md border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-2">See Onyx evidence</a>
           </div>
+          <p className="mt-3 text-xs leading-5 text-ink-2">The walkthrough is fictional. The real testnet evidence is shown separately below.</p>
         </section>
 
         <section aria-label="Sample order summary" className="mx-auto w-full max-w-[1120px] px-5 pb-8 sm:px-8">
@@ -167,7 +179,7 @@ export function DemoPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Badge tone="neutral" dot={false}>
-                  Illustration
+                  Sample
                 </Badge>
                 <Badge tone="success">Order closed</Badge>
               </div>
@@ -186,7 +198,9 @@ export function DemoPage() {
                 <dd className="mt-0.5 font-medium tabular text-ink">£{sample.subtotal}</dd>
               </div>
             </dl>
-            <div className="overflow-x-auto border-t border-line" role="region" aria-label="Sample order lines" tabIndex={0}>
+            <details className="border-t border-line">
+              <summary className="min-h-11 cursor-pointer rounded-md px-5 py-3 text-[13px] font-medium text-ink">See sample order lines</summary>
+              <div className="overflow-x-auto border-t border-line" role="region" aria-label="Sample order lines" tabIndex={0}>
               <table className="w-full min-w-[560px] text-left text-[13px]">
                 <caption className="sr-only">Sample order lines</caption>
                 <thead>
@@ -222,16 +236,17 @@ export function DemoPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </details>
           </div>
         </section>
 
-        <section aria-label="Guided steps" className="mx-auto w-full max-w-[1120px] px-5 pb-14 sm:px-8 sm:pb-20">
+        <section id="walkthrough" aria-label="Guided steps" className="mx-auto w-full max-w-[1120px] scroll-mt-24 px-5 pb-14 sm:px-8 sm:pb-20">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:items-start lg:gap-8">
             <div className="flex flex-col gap-6">
               <fieldset className="min-w-0">
                 <legend className="mb-2 text-[13px] font-medium text-ink">View as</legend>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid min-w-0 grid-cols-2 gap-2">
                   {(
                     [
                       { id: 'buyer', label: 'Buyer', hint: sample.buyer },
@@ -246,7 +261,7 @@ export function DemoPage() {
                         aria-pressed={selected}
                         onClick={() => setPerspective(option.id)}
                         className={cn(
-                          'flex min-h-14 flex-col items-start rounded-md border px-3.5 py-2.5 text-left transition-colors',
+                          'flex min-h-14 min-w-0 flex-col items-start rounded-md border px-3.5 py-2.5 text-left transition-colors',
                           selected
                             ? 'border-primary bg-primary-soft text-primary-strong'
                             : 'border-line bg-surface text-ink hover:bg-surface-2'
@@ -256,25 +271,25 @@ export function DemoPage() {
                           {option.label}
                           {selected ? <Check className="size-3.5 shrink-0" aria-hidden="true" /> : null}
                         </span>
-                        <span className="mt-0.5 truncate text-[11.5px] text-ink-2">{option.hint}</span>
+                        <span className="mt-0.5 break-words text-[11.5px] text-ink-2">{option.hint}</span>
                       </button>
                     );
                   })}
                 </div>
               </fieldset>
 
-              <ol className="overflow-hidden rounded-lg border border-line bg-surface">
+              <ol className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-1">
                 {steps.map((row, index) => {
                   const Icon = row.icon;
                   const selected = row.id === step.id;
                   return (
-                    <li key={row.id} className="border-b border-line last:border-b-0">
+                    <li key={row.id} className="min-w-0 bg-surface">
                       <button
                         type="button"
                         aria-current={selected ? 'step' : undefined}
                         onClick={() => setActive(row.id)}
                         className={cn(
-                          'flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors',
+                          'flex h-full w-full items-start gap-2 px-3 py-3 text-left transition-colors sm:gap-3 sm:px-4',
                           selected ? 'bg-primary-soft/60' : 'hover:bg-surface-2'
                         )}
                       >
@@ -292,7 +307,7 @@ export function DemoPage() {
                           </span>
                           <span className="mt-0.5 block text-[11.5px] text-ink-2">{row.status}</span>
                         </span>
-                        <Icon className={cn('mt-0.5 size-4 shrink-0', selected ? 'text-primary' : 'text-ink-3')} aria-hidden="true" />
+                        <Icon className={cn('mt-0.5 hidden size-4 shrink-0 sm:block', selected ? 'text-primary' : 'text-ink-3')} aria-hidden="true" />
                       </button>
                     </li>
                   );
@@ -308,7 +323,7 @@ export function DemoPage() {
                   </span>
                   <div>
                     <p className="text-xs text-ink-3">
-                      Step {steps.findIndex((row) => row.id === step.id) + 1} of {steps.length} ·{' '}
+                      Step {stepIndex + 1} of {steps.length} ·{' '}
                       {perspective === 'buyer' ? 'Buyer view' : 'Supplier view'}
                     </p>
                     <h2 className="mt-0.5 text-[15px] font-semibold text-ink">{view.title}</h2>
@@ -331,24 +346,24 @@ export function DemoPage() {
 
                 <StepSpecimen id={step.id} />
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4">
-                  <p className="text-[12px] text-ink-3">
-                    Both sides see the same order record; each action is signed by one organisation.
-                  </p>
-                  <Link
-                    to="/sign-up"
-                    className="ml-auto inline-flex min-h-11 items-center gap-1.5 py-2 text-[13px] font-medium text-primary hover:text-primary-strong sm:min-h-9"
-                  >
-                    Start your own order
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Link>
+                <div className="border-l-2 border-primary pl-3">
+                  <p className="text-[13px] font-semibold text-ink">What Gno does here</p>
+                  <p className="mt-1 text-[13px] leading-5 text-ink-2">{chainRole[step.id]}</p>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+                  <Button variant="secondary" disabled={stepIndex === 0} onClick={() => setActive(steps[stepIndex - 1].id)}>Previous step</Button>
+                  {stepIndex < steps.length - 1 ? (
+                    <Button variant="primary" onClick={() => setActive(steps[stepIndex + 1].id)}>Next step <ArrowRight className="size-4" aria-hidden="true" /></Button>
+                  ) : <a href="#onyx-proof" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-strong">See Onyx evidence</a>}
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="border-y border-line bg-surface">
+        <OnyxEvidence />
+
+        <section className="border-b border-line bg-surface">
           <div className="mx-auto w-full max-w-[1120px] px-5 py-12 sm:px-8 sm:py-14">
             <h2 className="text-[20px] leading-7 font-semibold tracking-[-0.02em] text-ink">What this tour does and does not claim</h2>
             <div className="mt-6 grid gap-6 sm:grid-cols-3">
@@ -365,11 +380,10 @@ export function DemoPage() {
               <div>
                 <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
                   <CircleAlert className="size-3.5 text-warning" aria-hidden="true" />
-                  No invented proof
+                  No simulated signing
                 </p>
                 <p className="mt-1.5 text-[13px] leading-[21px] text-ink-2">
-                  There are no transaction hashes or confirmations on this page, because none were produced. Live records
-                  show only what the network actually returned.
+                  The sample walkthrough does not connect a wallet or broadcast. The evidence above comes from a separate confirmed Onyx run.
                 </p>
               </div>
               <div>
@@ -386,7 +400,7 @@ export function DemoPage() {
           </div>
         </section>
 
-        <section className="mx-auto w-full max-w-[1120px] px-5 py-12 sm:px-8 sm:py-16">
+        {!showcaseOnly ? <section className="mx-auto w-full max-w-[1120px] px-5 py-12 sm:px-8 sm:py-16">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-[24px] leading-[32px] font-semibold tracking-[-0.025em] text-ink">Try it on a real order.</h2>
@@ -411,25 +425,25 @@ export function DemoPage() {
               </Link>
             </div>
           </div>
-        </section>
+        </section> : null}
       </main>
 
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-3 px-5 py-7 text-[12.5px] leading-5 text-ink-3 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <div className="flex items-center gap-2.5">
-            <BrandMark className="size-5" />
-            <span>Pactora — the purchase record both sides can check.</span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <BrandLogo small />
+            <span>The purchase record both sides can check.</span>
           </div>
           <div className="-my-2 flex flex-wrap items-center gap-x-4 gap-y-0">
             <Link to="/" className="inline-flex items-center py-2 hover:text-ink-2">
               Home
             </Link>
-            <Link to="/sign-in" className="inline-flex items-center py-2 hover:text-ink-2">
+            {!showcaseOnly ? <><Link to="/sign-in" className="inline-flex items-center py-2 hover:text-ink-2">
               Sign in
             </Link>
             <Link to="/sign-up" className="inline-flex items-center py-2 hover:text-ink-2">
               Create account
-            </Link>
+            </Link></> : <a href="#onyx-proof" className="inline-flex items-center py-2 hover:text-ink-2">Onyx evidence</a>}
           </div>
         </div>
       </footer>

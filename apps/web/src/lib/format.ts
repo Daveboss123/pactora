@@ -51,6 +51,11 @@ export function toMinor(input: string, currency: string): string | null {
   return value === '' ? '0' : value;
 }
 
+/** Matches the reconciliation rule: round each quantity × unit price to minor units. */
+export function lineSubtotalMinor(quantityThousandths: string, unitPriceMinor: string): bigint {
+  return (BigInt(quantityThousandths) * BigInt(unitPriceMinor) + 500n) / 1000n;
+}
+
 /** Quantities are thousandths of the stated unit (`1.25` is sent as `1250`). */
 export function toThousandths(input: string): string | null {
   const cleaned = input.trim().replace(/,/g, '');
@@ -107,9 +112,21 @@ export function relativeTime(value: string | null | undefined): string {
   return relativeFormatter.format(amount, chosen[0]);
 }
 
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function shortId(value: string | null | undefined, length = 8): string {
   if (!value) return '—';
   return value.slice(0, length);
+}
+
+/** Shorten generated references for display only. The prefix is still searchable. */
+export function displayOrderReference(reference: string): string {
+  return /^PO-[0-9a-f]{32}$/i.test(reference) ? reference.slice(0, 11) : reference;
 }
 
 export function truncateMiddle(value: string, start = 8, end = 6): string {

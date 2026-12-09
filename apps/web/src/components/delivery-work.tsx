@@ -7,9 +7,9 @@ import { formatDate, formatQuantity } from '@/lib/format';
 import { listShipments, quantityInput, recordShipment } from '@/lib/order-operations';
 import type { OrderActor } from '@/lib/order-operations';
 import { chainRegistered } from '@/lib/signing';
-import type { Me, OrderDetail, ReceiptLine, ReceiptRecord, Terms } from '@/lib/types';
+import type { Me, OrderDetail, Organization, ReceiptLine, ReceiptRecord, Terms } from '@/lib/types';
 import { EvidenceDownload, EvidenceField, useEvidenceDraft } from './evidence';
-import { SigningWalletField, usePrepareSigning, useSigningWallet } from './prepare-signing';
+import { SigningWalletField, useOrganisationSigningWallet, usePrepareSigning } from './prepare-signing';
 import { ErrorPanel, FormError, Notice } from './states';
 import { Badge, Button, Card, CardHeader, Field, Input, Textarea } from './ui';
 
@@ -58,7 +58,7 @@ export function DeliveryWork({ order, actor, me, receipts, loading, error, onRet
               <h3 className="text-sm font-semibold text-ink">Receiving reports</h3>
               {receiving ? <Button variant="primary" aria-expanded={entry === 'receipt'} onClick={() => setEntry(entry === 'receipt' ? null : 'receipt')}>{entry === 'receipt' ? 'Close receiving form' : 'Record delivery'}</Button> : null}
             </div>
-            {entry === 'receipt' && receiving && actor && me ? <ReceiptForm order={order} orgId={actor.org.id} registered={chainRegistered(actor.org)} me={me} terms={terms} receipts={receipts} /> : null}
+            {entry === 'receipt' && receiving && actor && me ? <ReceiptForm order={order} org={actor.org} me={me} terms={terms} receipts={receipts} /> : null}
             {loading ? <p role="status" className="text-sm text-ink-2">Loading receiving reports…</p> : error ? (
               <ErrorPanel error={error} onRetry={onRetry} />
             ) : receipts.length ? (
@@ -133,8 +133,9 @@ function ShipmentForm({ orderId, orgId, onSaved }: { orderId: string; orgId: str
   );
 }
 
-function ReceiptForm({ order, orgId, registered, me, terms, receipts }: { order: OrderDetail; orgId: string; registered: boolean; me: Me; terms: Terms; receipts: ReceiptRecord[] }) {
-  const wallet = useSigningWallet(me.wallets);
+function ReceiptForm({ order, org, me, terms, receipts }: { order: OrderDetail; org: Organization; me: Me; terms: Terms; receipts: ReceiptRecord[] }) {
+  const orgId = org.id;
+  const wallet = useOrganisationSigningWallet(me.wallets, org);
   const request = usePrepareSigning();
   const evidence = useEvidenceDraft(order.id, orgId);
   const [building, setBuilding] = useState(false);
@@ -175,7 +176,7 @@ function ReceiptForm({ order, orgId, registered, me, terms, receipts }: { order:
     finally { setBuilding(false); }
   };
 
-  if (!wallet.address || !registered) return <Notice tone="neutral" title="Set up your signing wallet first"><Link to="/app/settings" className={settingsClass}>Open Settings</Link></Notice>;
+  if (!wallet.address || !chainRegistered(org)) return <Notice tone="neutral" title="Set up your signing wallet first"><Link to="/app/settings" className={settingsClass}>Open Settings</Link></Notice>;
 
   return (
     <form onSubmit={submit} className="min-w-0 rounded-md border border-line bg-canvas p-4">
@@ -212,7 +213,7 @@ function ReceiptForm({ order, orgId, registered, me, terms, receipts }: { order:
 }
 
 function ReceiptDecision({ order, receipt, actor, me }: { order: OrderDetail; receipt: ReceiptRecord; actor: OrderActor; me: Me }) {
-  const wallet = useSigningWallet(me.wallets);
+  const wallet = useOrganisationSigningWallet(me.wallets, actor.org);
   const request = usePrepareSigning();
   const [contest, setContest] = useState(false);
   const [summary, setSummary] = useState('');

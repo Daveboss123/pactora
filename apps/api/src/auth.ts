@@ -14,17 +14,43 @@ export type Mail = (message: {to: string; subject: string; text: string}) => Pro
 export type Identity = { id: string; email: string; name: string };
 const basePath = '/api/v1/auth';
 
+/** Builds the SMTP transport from `SMTP_URL`, or throws with an actionable message. */
+export function smtpTransport(c: Config) {
+  if (!c.SMTP_URL) throw new Error('SMTP_URL is not set');
+  if (!c.MAIL_FROM) throw new Error('MAIL_FROM is required when SMTP_URL is set (for example "Pactora <no-reply@example.com>")');
+  const url = new URL(c.SMTP_URL);
+  if (url.protocol !== 'smtp:' && url.protocol !== 'smtps:') {
+    throw new Error('SMTP_URL must start with smtp:// (STARTTLS) or smtps:// (implicit TLS)');
+  }
+  return nodemailer.createTransport({
+    host: url.hostname,
+    port: Number(url.port || (url.protocol === 'smtps:' ? '465' : '587')),
+    secure: url.protocol === 'smtps:',
+    requireTLS: url.protocol === 'smtp:',
+    auth: url.username ? {user: decodeURIComponent(url.username), pass: decodeURIComponent(url.password)} : undefined,
+    tls: {minVersion: 'TLSv1.2'},
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000
+  });
+}
+
+/** Checks the SMTP credentials and connection. Used at startup and by `scripts/mail-check.mjs`. */
+export async function verifyMail(c: Config) {
+  const transport = smtpTransport(c);
+  try { await transport.verify(); }
+  finally { transport.close(); }
+}
+
 export function mailer(c: Config): Mail {
   if (c.SMTP_URL) {
-    const url = new URL(c.SMTP_URL);
-    const smtp = nodemailer.createTransport({ host: url.hostname, port: Number(url.port || (url.protocol === 'smtps:' ? '465' : '587')),
-      secure: url.protocol === 'smtps:', requireTLS: url.protocol === 'smtp:',
-      auth: url.username ? {user: decodeURIComponent(url.username), pass: decodeURIComponent(url.password)} : undefined,
-      connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 10000 });
-    return async message => { await smtp.sendMail({ ...message, from: c.MAIL_FROM }); };
+    const smtp = smtpTransport(c);
+    const from = c.MAIL_FROM!;
+    return async message => { await smtp.sendMail({ ...message, from }); };
+  }
+  if (c.NODE_ENV === 'production') {
+    throw new Error('SMTP_URL and MAIL_FROM must be set in production; the local mail drop is development-only');
   }
   return async message => {
-    if (!c.DEV_MAIL_DIR || c.NODE_ENV === 'production') throw new Error('Mail transport is not configured');
+    if (!c.DEV_MAIL_DIR) throw new Error('Configure SMTP_URL and MAIL_FROM, or DEV_MAIL_DIR in development');
     const dir = resolve(c.DEV_MAIL_DIR);
     await mkdir(dir, {recursive: true, mode: 0o700});
     await writeFile(resolve(dir, `${randomUUID()}.json`), JSON.stringify(message), {flag: 'wx', mode: 0o600});
@@ -34,7 +60,10 @@ export function mailer(c: Config): Mail {
 export function identityProvider(pool: Pool, c: Config, send: Mail) {
   // Authentication links contain credentials. Never log the mail or the error payload.
   const link = (to: string, subject: string, url: string) => {
-    void send({to, subject, text: `${subject}: ${url}`}).catch(() => console.error('Authentication email delivery failed'));
+    void send({to, subject, text: `${subject}: ${url}`}).catch((error) => {
+      // Codes only: the message body contains a single-use token and must never reach a log.
+      console.error('Authentication email delivery failed', {code: (error as {code?: string}).code ?? 'UNKNOWN'});
+    });
   };
   return betterAuth({
     database: pool, appName: 'Pactora', baseURL: c.APP_ORIGIN, basePath, secret: c.AUTH_SECRET,

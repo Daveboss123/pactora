@@ -74,6 +74,15 @@ export async function downloadEvidence(id: string) {
   window.location.assign(privateFileUrl(url, id, 'download'));
 }
 
+export async function loadEvidencePreview(id: string, signal: AbortSignal) {
+  const { url, mime, filename } = await api<{ url: string; mime: string; filename: string }>(`/documents/${id}/download-url`, { signal });
+  const response = await fetch(privateFileUrl(url, id, 'download'), { credentials: 'same-origin', redirect: 'error', signal });
+  if (!response.ok) throw new Error('The evidence could not be loaded for preview.');
+  const bytes = await response.blob();
+  const blob = bytes.type === mime ? bytes : new Blob([bytes], { type: mime });
+  return { blob, mime, filename };
+}
+
 function decimalInput(input: string) {
   const value = input.trim().replace(',', '.');
   return /^\d+(\.\d+)?$/.test(value) ? value : null;

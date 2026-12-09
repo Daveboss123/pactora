@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { currencies, currencyDigits, formatMoney, toMinor, toThousandths } from '@/lib/format';
+import { currencies, currencyDigits, formatMoney, lineSubtotalMinor, toMinor, toThousandths } from '@/lib/format';
 import type { Terms } from '@/lib/types';
 import { decimalValue } from '@/lib/order-operations';
 import { Button, Field, Input, Select, Textarea } from './ui';
@@ -40,7 +40,7 @@ export function lineNet(line: TermsLine, currency: string) {
   const quantity = toThousandths(line.quantity);
   const price = toMinor(line.unitPrice, currency);
   if (!quantity || !price) return null;
-  return String((BigInt(quantity) * BigInt(price) + 500n) / 1000n);
+  return String(lineSubtotalMinor(quantity, price));
 }
 
 export function draftErrors(draft: TermsDraft) {
@@ -127,6 +127,10 @@ export function TermsEditor({ draft, onChange, errors, disabled }: {
               <Field label="Unit" error={errors[`${index}.unit`]}><Input value={line.unit} maxLength={20} onChange={(event) => update(line.key, { unit: event.target.value })} /></Field>
               <Field label="Quantity" error={errors[`${index}.quantity`]}><Input inputMode="decimal" className="tabular" value={line.quantity} onChange={(event) => update(line.key, { quantity: event.target.value })} /></Field>
               <Field label="Unit price" error={errors[`${index}.unitPrice`]}><Input inputMode="decimal" className="tabular" value={line.unitPrice} onChange={(event) => update(line.key, { unitPrice: event.target.value })} /></Field>
+            </div>
+            <div className="flex items-center justify-between border-t border-line px-3 py-2 text-xs text-ink-2">
+              <span>Line total</span>
+              <span className="tabular font-medium text-ink">{formatMoney(lineNet(line, draft.currency), draft.currency)}</span>
             </div>
           </div>
         ))}

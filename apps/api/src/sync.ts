@@ -207,22 +207,32 @@ async function ingest(tx: Tx, c: Config, block: Block) {
   }
 }
 
-export async function syncOnce(db: Db, c: Config, chain: Chain, limit = 20) {
+export async function syncOnce(db: Db, c: Config, chain: Chain, limit = 20, readMode: 'serial' | 'catch-up' = 'serial') {
   const tip = await chain.tip();
   let current = await nextHeight(db,c);
   if (tip<current-1) throw new Error('The RPC has fallen behind the persisted cursor');
-  for (let n=0; current<=tip && n<limit; n++) {
-    const height = current;
-    const verified = await verifiedBlock(chain,height);
-    current = await db.transaction(async tx => {
-      const state = (await one<{next_height: string}>(tx,sql`select next_height from chain_cursors where chain_id=${c.GNO_CHAIN_ID} and realm_path=${c.GNO_REALM_PATH} for update`))!;
-      if (Number(state.next_height) !== height) return Number(state.next_height);
-      await ingest(tx,c,verified);
-      await tx.execute(sql`update chain_cursors set next_height=${height+1},last_block_at=greatest(last_block_at,${verified.time}::timestamptz),updated_at=now()
-        where chain_id=${c.GNO_CHAIN_ID} and realm_path=${c.GNO_REALM_PATH}`);
-      await advanceExpirations(tx,c.GNO_CHAIN_ID,c.GNO_REALM_PATH);
-      return height+1;
-    });
+  const width = readMode === 'catch-up' ? 4 : 1;
+  for (let n=0; current<=tip && n<limit;) {
+    const start = current;
+    const count = Math.min(width, limit-n, tip-start+1);
+    const reads = await Promise.allSettled(Array.from({length:count}, (_,offset) => verifiedBlock(chain,start+offset)));
+    for (const [offset, read] of reads.entries()) {
+      const height = start+offset;
+      // RPC reads can finish out of order. Projection and expiry must follow the durable cursor.
+      if (height !== current) break;
+      if (read.status === 'rejected') throw read.reason;
+      const verified = read.value;
+      current = await db.transaction(async tx => {
+        const state = (await one<{next_height: string}>(tx,sql`select next_height from chain_cursors where chain_id=${c.GNO_CHAIN_ID} and realm_path=${c.GNO_REALM_PATH} for update`))!;
+        if (Number(state.next_height) !== height) return Number(state.next_height);
+        await ingest(tx,c,verified);
+        await tx.execute(sql`update chain_cursors set next_height=${height+1},last_block_at=greatest(last_block_at,${verified.time}::timestamptz),updated_at=now()
+          where chain_id=${c.GNO_CHAIN_ID} and realm_path=${c.GNO_REALM_PATH}`);
+        await advanceExpirations(tx,c.GNO_CHAIN_ID,c.GNO_REALM_PATH);
+        return height+1;
+      });
+      n++;
+    }
   }
   await db.execute(sql`update chain_intents set state='UNKNOWN',failure='AWAITING_CHAIN_EVIDENCE',updated_at=now() where state='SUBMITTED'
     and chain_id=${c.GNO_CHAIN_ID} and realm_path=${c.GNO_REALM_PATH} and updated_at<now()-interval '2 minutes'`);
@@ -246,7 +256,7 @@ export async function runWorker(db: Db,c: Config,chain: Chain,signal: AbortSigna
   let backoff = c.POLL_INTERVAL_MS;
   while (!signal.aborted) {
     try {
-      const status = await syncOnce(db,c,chain);
+      const status = await syncOnce(db,c,chain,20,c.GNO_CHAIN_ID === 'onyx-1' ? 'catch-up' : 'serial');
       if (status.lag > 50) log('chain_index_lag',status);
       backoff = status.lag ? Math.min(750,c.POLL_INTERVAL_MS) : c.POLL_INTERVAL_MS;
     } catch {
