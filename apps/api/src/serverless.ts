@@ -45,7 +45,7 @@ async function boot(): Promise<Runtime> {
       if (syncing) return syncing;
       if (Date.now() - lastSync < refreshWindowMs) return;
       syncing = (async () => {
-        try { await run(5); }
+        try { await run(40); }
         catch (error) { console.warn('Pactora chain refresh failed', {type: (error as Error).name}); }
         finally { lastSync = Date.now(); syncing = null; }
       })();
