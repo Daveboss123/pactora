@@ -2,7 +2,7 @@
 
 The web client in `apps/web` is a Vite + React + TypeScript single-page app that talks to the frozen V1 API over same-origin cookie sessions. It is not a mock: every list, detail view and write in the app calls `apps/api`.
 
-Gate 7's **core browser workflow was verified on Onyx** on 8 December 2026. The [browser results](ONYX_BROWSER_RESULTS.md) record 14 confirmed order actions through closure. The same Pactora account operated two organisations with two authorised wallets. Gate 8 still needs a run with separate verified accounts and the remaining hosted and accessibility checks.
+Gate 7's **core browser workflow was verified on Onyx** on 8 December 2026. The [browser results](ONYX_BROWSER_RESULTS.md) record 14 confirmed order actions through closure. The same Pactora account operated two organisations with two authorised wallets. On 9 December 2026 the full app was hosted; account creation, sign-in, a second verified account, draft/private access isolation, private upload/download, password reset and chain catch-up passed against the hosted origin. Gate 8 still needs the peer wallet-signing run, counterparty notifications and the remaining hosted edge cases. See [hosted deployment checks](DEPLOYMENT.md#hosted-application-vercel).
 
 ## Stack
 
@@ -104,7 +104,7 @@ All steps below were exercised in the same browser run, each signed by the party
 
 ## Remaining coverage and limitations
 
-- The Onyx order run did not exercise independent buyer/supplier sign-ins, because both profiles used the same account. Re-run with separate accounts and wallets, including counterparty notifications and private access checks.
+- The Onyx order run did not exercise independent buyer/supplier sign-ins, because both profiles used the same account. A hosted run now has separate verified accounts and passes draft/private access isolation, but the peer wallet-signing and counterparty-notification checks still need Adena on Onyx.
 - Cancellation proposals and recovery designation/recovery have UI and backend coverage but were not driven through the browser run; only owner nomination → acceptance was.
 - No block explorer is configured in the frozen configuration (`GNO_RPC_URL` and `GNO_REALM_PATH` only), so transaction hashes are copyable text rather than external links. Adding links needs an operator-configured explorer URL, not a client-side guess.
 - Notification preferences are not exposed: frozen V1 contains no preferences route. The inbox and per-notification read state work without it.

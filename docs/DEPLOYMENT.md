@@ -68,13 +68,16 @@ Checks performed on 9 December 2026 against the hosted origin:
 | `GET /` and `/demo` | `200` HTML from the SPA |
 | `GET /api/v1/me` without a session | `401 AUTH_REQUIRED` JSON |
 | Production sign-up + sign-in + `GET /api/v1/me` | sign-up returned an unverified account; the shared Neon test record was verified through the local QA mail-link handler, then the production origin returned a verified session. Hosted inbox delivery/link click is not confirmed |
+| Password reset (local mail link against the shared Neon record) → production sign-in | reset applied, verified session returned |
 | Organisation + draft order creation | `201`, persisted in Neon |
+| Second verified account claims a supplier invitation | `200`; the supplier could not read the buyer's draft (`404`) or the buyer organisation (`404`) |
 | Private PNG upload → list → signed download | `200`, SHA-256 matched the original |
 | `GET /internal/sync` without a secret | `404` |
-| `GET /internal/sync` with `CRON_SECRET` | `200`; 21 calls advanced the cursor from block `1729289` to `1730129` (lag 5). Later request-driven sync advanced the current cursor further; this row records the bounded catch-up check, not a current-height claim |
+| `GET /internal/sync` with `CRON_SECRET` | `200`; repeated calls advanced the cursor from block `1729289` to `1731809`, then a burst brought the lag to `4` |
 | `vercel crons ls` | one job: `/internal/sync` at `0 4 * * *` |
+| GitHub Actions `onyx-sync.yml` dispatch | success; hosted cursor at the tip (`lag 0`) |
 
-Still to verify before presenting it as a completed hosted acceptance: a second verified account acting as the supplier with its own wallet, and a full peer signing run through Adena against the hosted URL. The prior browser evidence in [ONYX_BROWSER_RESULTS.md](ONYX_BROWSER_RESULTS.md) is a local two-organisation run, not this hosted acceptance. The existing SMTP app password was used before rotation and must be rotated (see below) before a public demo.
+Still to verify before presenting it as a completed hosted acceptance: hosted inbox delivery (the QA link was completed locally), a full peer signing run through Adena on the hosted URL (link each organisation's wallet, share the order and confirm one transition), and the counterparty notification check. Account/organisation isolation without wallets passed. The prior browser evidence in [ONYX_BROWSER_RESULTS.md](ONYX_BROWSER_RESULTS.md) is a local two-organisation run, not this hosted acceptance. The existing SMTP app password was used before rotation and must be rotated (see below) before a public demo.
 
 ## Mail delivery
 

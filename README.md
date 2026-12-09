@@ -16,7 +16,7 @@ Pactora gives buyers and suppliers one shared record from purchase offer through
 | --- | --- | --- |
 | ![Landing page](docs/screenshots/landing-hero.png) | ![Guided walkthrough](docs/screenshots/walkthrough.png) | ![Confirmed Onyx actions](docs/screenshots/onyx-evidence.png) |
 
-Signing needs the **Adena** browser wallet switched to the Onyx testnet and a little testnet GNOT for fees. Visitors without Adena can still create an account, prepare work and use the clearly labelled synthetic walkthrough; that walkthrough never claims a local action happened on testnet. The API, accounts, database, private evidence bucket and email transport run on the same origin as the web client, so the browser keeps a same-origin session.
+Signing needs the **Adena** browser wallet switched to the Onyx testnet and a little testnet GNOT for fees. Visitors without Adena can still create an account, prepare work and use the clearly labelled synthetic walkthrough; that walkthrough never claims a local action happened on testnet. The API, accounts, database and private evidence bucket are served from the same origin as the web client, so the browser keeps a same-origin session; verification and reset mail go through SMTP.
 
 ## Why this is a Gno build
 
