@@ -35,11 +35,13 @@ const pk = (r: FastifyRequest,key='id') => read(opaque,params(r)[key]);
 const payload = <T>(r: FastifyRequest,schema:z.ZodType<T>) => read(schema,r.body);
 const idem = (r: FastifyRequest) => read(keys,r.headers['idempotency-key']);
 
-export async function buildApp(deps: {config: Config; db: Db; pool: Pool; mail?: Mail; blobs?: BlobStore; logging?: boolean}) {
+export async function buildApp(deps: {config: Config; db: Db; pool: Pool; mail?: Mail; blobs?: BlobStore; logging?: boolean;
+  refresh?: ()=>Promise<void>; catchUp?: ()=>Promise<unknown>}) {
   const {config:c,db,pool} = deps;
   const mail = deps.mail ?? mailer(c), blobs = deps.blobs ?? blobStore(c);
   const auth = identityProvider(pool,c,mail);
-  const app = Fastify({logger:deps.logging ?? false, logController:new LogController({disableRequestLogging:true}), bodyLimit:256*1024, requestTimeout:15000});
+  const app = Fastify({logger:deps.logging ?? false, logController:new LogController({disableRequestLogging:true}), bodyLimit:256*1024,
+    requestTimeout:15000, trustProxy:true});
   app.addHook('onRequest', (r, reply, done) => {
     reply.headers({'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer',
       'content-security-policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"});
@@ -75,6 +77,13 @@ export async function buildApp(deps: {config: Config; db: Db; pool: Pool; mail?:
     try { await db.execute(sql`select 1 from pactora_migrations limit 1`); return {status:'ok'}; }
     catch {return reply.code(503).send({status:'database_unavailable'});}
   });
+  app.route({method:['GET','POST'],url:'/internal/sync',handler:async (r,reply)=>{
+    const secret=c.CRON_SECRET;
+    if (!secret || r.headers.authorization !== `Bearer ${secret}`) return reply.code(404).send({error:{code:'NOT_FOUND',message:'Route not found',requestId:r.id}});
+    const status=await deps.catchUp?.();
+    return {status:'ok',sync:status ?? null};
+  }});
+  const refresh = async () => { if (deps.refresh) await deps.refresh(); };
   route('GET','/me',async ({user})=>({...user,wallets:await actorWallets(db,c,user)}));
   route('GET','/currencies/:code',({r})=>currencyMetadata(read(currency,params(r).code)));
   route('GET','/operator/chain',({user})=>{
@@ -116,11 +125,12 @@ export async function buildApp(deps: {config: Config; db: Db; pool: Pool; mail?:
   route('POST','/organizations/:org/signing-intents',({r,user})=>db.transaction(tx=>prepareOrganization(tx,c,user,idem(r),pk(r,'org'),payload(r,orgAction))),{max:30});
   route('POST','/wallets/challenges',({r,user})=>db.transaction(tx=>walletChallenge(tx,c,user,idem(r),payload(r,z.strictObject({address})).address)),{max:12});
   route('DELETE','/wallets/:id',({r,user})=>db.transaction(tx=>unlinkWallet(tx,c,user,pk(r))));
-  route('GET','/signing-intents',({r,user})=>{const p=read(idPage,r.query);return listIntents(db,c,user,p.after,p.limit);});
-  route('GET','/signing-intents/:id',({r,user})=>intentStatus(db,c,user,pk(r)));
+  route('GET','/signing-intents',async ({r,user})=>{await refresh();const p=read(idPage,r.query);return listIntents(db,c,user,p.after,p.limit);});
+  route('GET','/signing-intents/:id',async ({r,user})=>{await refresh();return intentStatus(db,c,user,pk(r));});
   route('POST','/signing-intents/:id/retire',({r,user})=>db.transaction(tx=>retireIntent(tx,c,user,pk(r))),{max:25});
-  route('POST','/signing-intents/:id/reported-transaction',({r,user,reply})=>{
-    reply.code(202); return db.transaction(tx=>observeHash(tx,c,user,pk(r),payload(r,signerSubmission).hash));
+  route('POST','/signing-intents/:id/reported-transaction',async ({r,user,reply})=>{
+    reply.code(202); const result=await db.transaction(tx=>observeHash(tx,c,user,pk(r),payload(r,signerSubmission).hash));
+    await refresh(); return result;
   },{max:35});
 
   async function invitationDelivery(invite:{id:string;token:string},recipient:string,send:boolean) {

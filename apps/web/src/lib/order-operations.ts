@@ -39,7 +39,7 @@ export const evidenceAccept = '.pdf,.png,.jpg,.jpeg';
 export function validateEvidence(file: File) {
   const type = file.name.split('.').at(-1)?.toLowerCase();
   if (!type || !fileTypes[file.type]?.includes(type)) return 'Choose a PDF, PNG or JPEG file.';
-  if (file.size === 0 || file.size > 5 * 1024 * 1024) return 'Choose a non-empty file up to 5 MB.';
+  if (file.size === 0 || file.size > 4 * 1024 * 1024) return 'Choose a non-empty file up to 4 MB.';
   if (file.name.length > 200 || /[\\/:\u0000-\u001f\u007f]/.test(file.name)) return 'Rename the file using a short filename without slashes or colons.';
   return '';
 }

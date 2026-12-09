@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -28,7 +30,11 @@ export async function one<T extends Record<string, unknown>>(db: Queryable, quer
 export function json(value: unknown) { return sql`${JSON.stringify(value)}::jsonb`; }
 
 export async function migrate(pool: Pool) {
-  const folder = resolve('apps/api/migrations');
+  // Resolve from the compiled module so the serverless bundle works regardless
+  // of the working directory; keep the project-relative path as a fallback.
+  const local = resolve('apps/api/migrations');
+  const bundled = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../apps/api/migrations');
+  const folder = existsSync(local) ? local : bundled;
   const files = (await readdir(folder)).filter(x => /^\d+_[a-z0-9_]+\.sql$/.test(x)).sort();
   if (!files.length) throw new Error('No Pactora migrations found');
   const client = await pool.connect();

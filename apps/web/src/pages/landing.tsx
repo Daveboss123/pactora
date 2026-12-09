@@ -5,7 +5,6 @@ import { BrandLogo } from '@/components/brand';
 import { useDocumentTitle } from '@/components/states';
 import { Badge } from '@/components/ui';
 import { closureHeight, verifiedActionCount } from '@/lib/onyx-proof';
-import { showcaseOnly } from '@/lib/release-mode';
 import { cn } from '@/lib/utils';
 
 const nav = [
@@ -19,7 +18,7 @@ const nav = [
 export function LandingPage() {
   useDocumentTitle('Purchase records both sides can prove');
   const [search] = useSearchParams();
-  const verified = !showcaseOnly && search.get('verified') === 'true';
+  const verified = search.get('verified') === 'true';
   const [open, setOpen] = useState(false);
 
   return (
@@ -53,7 +52,7 @@ export function LandingPage() {
               )
             )}
           </nav>
-          {showcaseOnly ? <span className="ml-auto hidden text-xs text-ink-2 md:inline">Read-only preview</span> : <div className="ml-auto hidden items-center gap-2 md:flex">
+          <div className="ml-auto hidden items-center gap-2 md:flex">
             <Link to="/sign-in" className="rounded-md px-3 py-2 text-[13px] font-medium text-ink-2 hover:text-ink">
               Sign in
             </Link>
@@ -63,7 +62,7 @@ export function LandingPage() {
             >
               Create account
             </Link>
-          </div>}
+          </div>
           <button
             type="button"
             className="ml-auto flex size-10 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 md:hidden"
@@ -99,7 +98,7 @@ export function LandingPage() {
                 )
               )}
             </nav>
-            {showcaseOnly ? <p className="mt-3 border-t border-line pt-3 text-xs text-ink-2">Read-only preview · no sign-in or wallet needed</p> : <div className="mt-3 flex flex-col gap-2 border-t border-line pt-4">
+            <div className="mt-3 flex flex-col gap-2 border-t border-line pt-4">
               <Link
                 to="/sign-in"
                 className="inline-flex h-11 items-center justify-center rounded-md border border-line bg-surface text-sm font-medium text-ink"
@@ -112,7 +111,7 @@ export function LandingPage() {
               >
                 Create account
               </Link>
-            </div>}
+            </div>
           </div>
         ) : null}
       </header>
@@ -404,24 +403,25 @@ export function LandingPage() {
         <section className="border-t border-line bg-canvas">
           <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-5 py-12 sm:flex-row sm:items-end sm:justify-between sm:px-8 sm:py-14">
             <div>
-              <h2 className="text-[24px] leading-[32px] font-semibold tracking-[-0.025em] text-ink">{showcaseOnly ? 'See the complete order flow.' : 'Start with one order.'}</h2>
-              <p className="mt-2 max-w-[50ch] text-sm leading-6 text-ink-2">
-                {showcaseOnly ? 'Follow the buyer and supplier from agreement to closure, then inspect proof from a separate Onyx testnet run.' : 'Create an account, set up the buying organisation, then invite the supplier to that order.'}
+              <h2 className="text-[24px] leading-[32px] font-semibold tracking-[-0.025em] text-ink">Start with one order.</h2>
+              <p className="mt-2 max-w-[52ch] text-sm leading-6 text-ink-2">
+                Create an account, set up the buying organisation, then invite the supplier to that order. No wallet is needed to
+                look around; signing needs Adena on Onyx testnet and a little GNOT for fees.
               </p>
             </div>
             <div className="flex flex-col gap-2.5 sm:flex-row">
               <Link
-                to={showcaseOnly ? '/demo' : '/sign-up'}
+                to="/sign-up"
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary-strong"
               >
-                {showcaseOnly ? 'Open the walkthrough' : 'Create an account'}
+                Create an account
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <Link
-                to={showcaseOnly ? '/demo#onyx-proof' : '/sign-in'}
+                to="/sign-in"
                 className="inline-flex h-11 items-center justify-center rounded-md border border-line bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
               >
-                {showcaseOnly ? 'See Onyx evidence' : 'Sign in'}
+                Sign in
               </Link>
             </div>
           </div>
@@ -447,9 +447,9 @@ export function LandingPage() {
             <Link to="/demo" className="inline-flex items-center py-2 hover:text-ink-2">
               Demo
             </Link>
-            {!showcaseOnly ? <Link to="/sign-in" className="inline-flex items-center py-2 hover:text-ink-2">
+            <Link to="/sign-in" className="inline-flex items-center py-2 hover:text-ink-2">
               Sign in
-            </Link> : null}
+            </Link>
           </div>
         </div>
       </footer>

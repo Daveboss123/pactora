@@ -24,7 +24,7 @@ export function EvidenceField({ label, evidence, disabled }: { label: string; ev
   const [picker, setPicker] = useState(0);
   return (
     <div className="min-w-0">
-      <Field label={label} optional hint="PDF, PNG or JPEG, up to 5 MB. The file stays in the private workspace." error={evidence.file ? validateEvidence(evidence.file) : undefined}>
+      <Field label={label} optional hint="PDF, PNG or JPEG, up to 4 MB. The file stays in the private workspace." error={evidence.file ? validateEvidence(evidence.file) : undefined}>
         <Input key={picker} type="file" name="evidence" accept={evidenceAccept} disabled={disabled} onChange={(event) => evidence.setFile(event.target.files?.[0] ?? null)} />
       </Field>
       {evidence.file ? <Button variant="ghost" disabled={disabled} onClick={() => { setPicker((value) => value + 1); evidence.setFile(null); }}>Remove attachment</Button> : null}

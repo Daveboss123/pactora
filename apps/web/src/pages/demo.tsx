@@ -6,7 +6,7 @@ import { BrandLogo } from '@/components/brand';
 import { OnyxEvidence } from '@/components/onyx-evidence';
 import { useDocumentTitle } from '@/components/states';
 import { Badge, Button } from '@/components/ui';
-import { showcaseOnly } from '@/lib/release-mode';
+import { adenaDownload } from '@/lib/adena';
 import { cn } from '@/lib/utils';
 
 type Perspective = 'buyer' | 'supplier';
@@ -129,7 +129,7 @@ export function DemoPage() {
           </Link>
           <span className="hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
           <span className="hidden text-[13px] text-ink-2 sm:block">Guided tour</span>
-          {showcaseOnly ? <span className="ml-auto text-xs text-ink-2">Read-only preview</span> : <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             <Link to="/sign-in" className="hidden rounded-md px-3 py-2 text-[13px] font-medium text-ink-2 hover:text-ink sm:block">
               Sign in
             </Link>
@@ -139,7 +139,7 @@ export function DemoPage() {
             >
               Create account
             </Link>
-          </div>}
+          </div>
         </div>
       </header>
 
@@ -400,7 +400,7 @@ export function DemoPage() {
           </div>
         </section>
 
-        {!showcaseOnly ? <section className="mx-auto w-full max-w-[1120px] px-5 py-12 sm:px-8 sm:py-16">
+        <section className="mx-auto w-full max-w-[1120px] px-5 py-12 sm:px-8 sm:py-16">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-[24px] leading-[32px] font-semibold tracking-[-0.025em] text-ink">Try it on a real order.</h2>
@@ -425,7 +425,27 @@ export function DemoPage() {
               </Link>
             </div>
           </div>
-        </section> : null}
+          <div className="mt-6 rounded-md border border-line bg-surface p-4">
+            <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+              <Info className="size-3.5 text-primary" aria-hidden="true" />
+              No Adena or testnet GNOT?
+            </p>
+            <p className="mt-1.5 max-w-[78ch] text-[13px] leading-[21px] text-ink-2">
+              You can still create an account and review the workspace. Approving an organisation, linking a wallet and signing
+              an order need Adena switched to the Onyx testnet with a little GNOT for fees. Install Adena, add the Onyx network,
+              then use the official Gno faucet. Without them, the walkthrough above shows the complete signed flow without
+              pretending a local action happened on testnet.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-x-4">
+              <a href={adenaDownload} target="_blank" rel="noreferrer" className="inline-flex items-center py-1 text-[13px] font-medium text-primary hover:underline">
+                Get Adena
+              </a>
+              <a href="https://faucet.gno.land" target="_blank" rel="noreferrer" className="inline-flex items-center py-1 text-[13px] font-medium text-primary hover:underline">
+                Open the Gno faucet
+              </a>
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer className="border-t border-line bg-surface">
@@ -438,12 +458,12 @@ export function DemoPage() {
             <Link to="/" className="inline-flex items-center py-2 hover:text-ink-2">
               Home
             </Link>
-            {!showcaseOnly ? <><Link to="/sign-in" className="inline-flex items-center py-2 hover:text-ink-2">
+            <Link to="/sign-in" className="inline-flex items-center py-2 hover:text-ink-2">
               Sign in
             </Link>
             <Link to="/sign-up" className="inline-flex items-center py-2 hover:text-ink-2">
               Create account
-            </Link></> : <a href="#onyx-proof" className="inline-flex items-center py-2 hover:text-ink-2">Onyx evidence</a>}
+            </Link>
           </div>
         </div>
       </footer>

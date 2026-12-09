@@ -12,7 +12,9 @@ import { check, missing } from './errors.js';
 import { digest, opaque, text } from './domain.js';
 import { activity, getOrder } from './workspace.js';
 
-export const maxFile = 5 * 1024 * 1024;
+// Vercel Functions cap request and response bodies near 4.5 MB; 4 MiB keeps
+// private evidence inside that limit while leaving room for HTTP overhead.
+export const maxFile = 4 * 1024 * 1024;
 const types = {'application/pdf': ['.pdf'], 'image/png': ['.png'], 'image/jpeg': ['.jpg','.jpeg']} as const;
 export const documentInput = z.strictObject({orgId: opaque, filename: text(200).refine(x=>!/[\\/:\u0000-\u001f\u007f]/.test(x)),
   mime: z.enum(['application/pdf','image/png','image/jpeg']), size: z.number().int().positive().max(maxFile), sha256: digest});
