@@ -2,12 +2,12 @@
 
 Pactora gives buyers and suppliers one shared record from purchase offer through invoice reconciliation. Gno enforces which wallet can authorise each shared state transition. Commercial terms, quantities, identities and evidence stay in the private application workspace. A signature proves who made a statement, not whether the underlying delivery or invoice is true.
 
-**Core browser workflow verified on Onyx; independent-account and full hosted QA are still open.** The [blueprint](docs/PRODUCT_BLUEPRINT.md) is the source of truth. Gates 5 and 6 are recorded in the [backend acceptance report](docs/BACKEND_ACCEPTANCE_REPORT.md). The web client uses the frozen API; the [Onyx browser results](docs/ONYX_BROWSER_RESULTS.md) show 14 confirmed order actions through closure. For the remaining quality checks and submission work, see the [release roadmap](docs/RELEASE_ROADMAP.md). No payments, escrow or customer wallet custody are included.
+**Full Pactora app is hosted and configured for the Onyx testnet; independent-account and signed-wallet hosted QA are the remaining release checks.** The [blueprint](docs/PRODUCT_BLUEPRINT.md) is the source of truth. Gates 5 and 6 are recorded in the [backend acceptance report](docs/BACKEND_ACCEPTANCE_REPORT.md). The web client uses the frozen API; the [Onyx browser results](docs/ONYX_BROWSER_RESULTS.md) show 14 confirmed order actions through closure. For the remaining quality checks and submission work, see the [release roadmap](docs/RELEASE_ROADMAP.md). No payments, escrow or customer wallet custody are included.
 
 ## Judge quick look
 
-- **Live read-only preview:** <https://pactora-eight.vercel.app> — the landing page and guided walkthrough, with no account, API or wallet needed.
-- **Walkthrough:** <https://pactora-eight.vercel.app/demo> — follow one purchase order from agreed terms to a signed closure, then inspect evidence from a separate Onyx run.
+- **Live product:** <https://pactora-eight.vercel.app> — create a verified account, set up an organisation, invite a supplier, keep private evidence and inspect the Onyx proof panel.
+- **Guided walkthrough:** <https://pactora-eight.vercel.app/demo> — follow one purchase order from agreed terms to a signed closure, then inspect evidence from a separate Onyx run. No wallet is needed for the walkthrough itself.
 - **Deployed realm:** <https://onyx.testnets.gno.land/r/g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8/pactora>
 - **Verified testnet evidence:** [14 confirmed actions](docs/ONYX_BROWSER_RESULTS.md), closing at Onyx block `1713543`.
 - **Submission notes:** [what is ready and what is still required](docs/COMPETITION_SUBMISSION.md).
@@ -16,7 +16,7 @@ Pactora gives buyers and suppliers one shared record from purchase offer through
 | --- | --- | --- |
 | ![Landing page](docs/screenshots/landing-hero.png) | ![Guided walkthrough](docs/screenshots/walkthrough.png) | ![Confirmed Onyx actions](docs/screenshots/onyx-evidence.png) |
 
-The public preview is deliberately read-only: it does not publish the private API, create accounts or imply wallet signing works there. Run the full product locally with the steps below.
+Signing needs the **Adena** browser wallet switched to the Onyx testnet and a little testnet GNOT for fees. Visitors without Adena can still create an account, prepare work and use the clearly labelled synthetic walkthrough; that walkthrough never claims a local action happened on testnet. The API, accounts, database, private evidence bucket and email transport run on the same origin as the web client, so the browser keeps a same-origin session.
 
 ## Why this is a Gno build
 

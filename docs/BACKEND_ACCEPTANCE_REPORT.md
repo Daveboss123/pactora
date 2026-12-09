@@ -1,6 +1,6 @@
 # Pactora — backend acceptance report
 
-**Gates 5 and 6 are cleared. The backend contract is frozen. No frontend work has begun.** This report separates implementation, locally executed verification and the confirmed Onyx evidence. Product requirements come from the unmodified [blueprint](PRODUCT_BLUEPRINT.md). Hosted operations and production handoff are explicitly deferred and are not claimed complete — see [DEFERRED_AFTER_FRONTEND](DEFERRED_AFTER_FRONTEND.md).
+**Gates 5 and 6 are cleared. The backend contract is frozen.** This report records the backend implementation, locally executed verification and confirmed Onyx evidence. Product requirements come from the unmodified [blueprint](PRODUCT_BLUEPRINT.md). The hosted product deployment is tracked separately in [DEPLOYMENT](DEPLOYMENT.md); production readiness and customer operations are not claimed complete — see [DEFERRED_AFTER_FRONTEND](DEFERRED_AFTER_FRONTEND.md).
 
 ## What exists
 
@@ -36,6 +36,6 @@ Runtime: PostgreSQL 16.15 and upstream Gno `v1.8.1` commit `296f29ac3a70e2110bdc
 
 - Signatory scope and order role are checked both off-chain and on-chain. No customer private key ever reaches the API. An attached hash is only a submission hint; committed execution, all nine signed arguments, actor and immutable proof are mandatory for projection.
 - Direct on-chain changes that cannot be matched to stored private intent freeze the private projection instead of overwriting it. Repair verifies every entry and can rebuild derived projections, but it reports missing private evidence as blocked rather than inventing it. Recovery runbooks, independent backups and hosted operations remain deferred.
-- Invite tokens are returned once for out-of-band sharing. In-app notifications work on confirmed chain actions; live SMTP delivery, hosted S3, TLS/proxy hardening, shared rate limiting, multi-instance workers, alerting, load testing, backup restore and retention/deletion controls are **not done** and are deferred until after the frontend.
+- Invite tokens are returned once for out-of-band sharing. Hosted SMTP, private S3-compatible storage, TLS at the Vercel edge and the daily catch-up cron are configured and have smoke checks; see [hosted deployment checks](DEPLOYMENT.md#hosted-application-vercel). Shared rate limiting, alerting, load testing, backup/restore and retention/deletion controls remain incomplete. Rate limiting is per API process.
 - File validation checks type/size/digest, not malware or document contents. Email verification is not legal company verification. The product does not process payments or certify delivery.
 - No private customer pilot should start before the deferred operational and legal work is completed.

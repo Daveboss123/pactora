@@ -49,11 +49,32 @@ This workspace uses `http://localhost:5173` and loopback API port `3004`. On 8 D
 
 If a signed request is `UNKNOWN` while **Network health** shows indexer lag, check the last verified block time against the time of signing. The worker reads ahead by at most four blocks but still applies only contiguous, verified heights. Keep the original request and wait for its verified result. In the meantime, test the inbox, supplier search, or preview/download for an already available document; do not change the pending issue’s invoice or attempt a dependent signature.
 
-## Read-only judge preview (Vercel)
+## Hosted application (Vercel)
 
-The judge-facing showcase is deployed at <https://pactora-eight.vercel.app> from <https://github.com/Daveboss123/pactora>. It is a separate build mode (`vite build --mode showcase`) selected by `apps/web/vercel.json`; the project root is `apps/web`, the framework preset is Vite, and the Node.js version is 24.x. The public site serves only the landing page, the fictional walkthrough, and the verified Onyx evidence panel. It has no API, account creation, wallet connection, email, database or private upload, and it must not be presented as the signed product.
+The full product is deployed at <https://pactora-eight.vercel.app> from <https://github.com/Daveboss123/pactora>. The Vercel project root is the repository root, framework detection is off, Node.js is 24.x, and the function region is `iad1`. One serverless Fastify function (`api/index.mjs` importing the compiled `dist/apps/api/src/serverless.js`) receives `/api/*`, `/healthz` and `/internal/*`; the Vite build in `apps/web/dist` serves everything else with an SPA fallback. Same-origin rewrites keep cookies and document links working without CORS.
 
-The Vercel project is connected to the `main` branch. A push that changes `apps/web` starts a new production build; verify the deployment status and the public URL afterwards. Never add server secrets to this project. The authenticated product still needs the separate hosted backend described under [Before hosted use](#before-hosted-use).
+- **Database:** PostgreSQL from the Neon integration. Migrations run on cold start (`migrate()` is content-hashed and guarded by an advisory lock) and were also applied directly during provisioning. `/healthz` reads `pactora_migrations`.
+- **Evidence:** the private `pactora-evidence` S3-compatible bucket from the Neon integration. Upload/download links are still HMAC-signed and session-bound. The per-file limit is 4 MiB to stay inside Vercel's request/response ceiling.
+- **Auth mail:** SMTP via `SMTP_URL`/`MAIL_FROM`. The verification/reset send is awaited so a serverless invocation cannot be frozen before the message leaves the process. Delivery failures log a provider code only.
+- **Chain sync:** nothing long-lived runs in the function. Signing reads and reported transactions trigger a throttled `syncOnce` (limit 5); `<https://pactora-eight.vercel.app/internal/sync>` runs a bounded catch-up (limit 40) and document cleanup. A daily Vercel cron calls the same route at `0 4 * * *`. Vercel adds `Authorization: Bearer $CRON_SECRET`; without the secret the route returns 404.
+- **Request bodies:** `NODEJS_HELPERS=0` is set for production, preview and development. Vercel's helpers drain the request stream and only partially restore it, which made Fastify parse an empty JSON body; with helpers off, Fastify owns the stream for JSON and private binary uploads.
+- **Secrets:** `APP_ORIGIN`, `AUTH_SECRET`, `DOCUMENT_SECRET`, `CRON_SECRET`, `SMTP_URL`, `MAIL_FROM`, the `GNO_*` settings, `SUPPORT_EMAILS` and `S3_BUCKET` are stored as Vercel Secrets. `DATABASE_URL` and the `AWS_*` bucket names come from the integration. Never commit them or paste them into an issue, screenshot or chat.
+
+Checks performed on 9 December 2026 against the hosted origin:
+
+| Check | Result |
+|---|---|
+| `GET /healthz` | `200 {"status":"ok"}` (database and migrations reachable) |
+| `GET /` and `/demo` | `200` HTML from the SPA |
+| `GET /api/v1/me` without a session | `401 AUTH_REQUIRED` JSON |
+| Production sign-up + sign-in + `GET /api/v1/me` | sign-up returned an unverified account; the shared Neon test record was verified through the local QA mail-link handler, then the production origin returned a verified session. Hosted inbox delivery/link click is not confirmed |
+| Organisation + draft order creation | `201`, persisted in Neon |
+| Private PNG upload → list → signed download | `200`, SHA-256 matched the original |
+| `GET /internal/sync` without a secret | `404` |
+| `GET /internal/sync` with `CRON_SECRET` | `200`; 21 calls advanced the cursor from block `1729289` to `1730129` (lag 5). Later request-driven sync advanced the current cursor further; this row records the bounded catch-up check, not a current-height claim |
+| `vercel crons ls` | one job: `/internal/sync` at `0 4 * * *` |
+
+Still to verify before presenting it as a completed hosted acceptance: a second verified account acting as the supplier with its own wallet, and a full peer signing run through Adena against the hosted URL. The prior browser evidence in [ONYX_BROWSER_RESULTS.md](ONYX_BROWSER_RESULTS.md) is a local two-organisation run, not this hosted acceptance. The existing SMTP app password was used before rotation and must be rotated (see below) before a public demo.
 
 ## Mail delivery
 
@@ -72,4 +93,4 @@ Notification email for purchase updates reuses the same transport (`apps/api/src
 
 ## Before hosted use
 
-The local Onyx QA API was configured with SMTP: the provider accepted one test message and startup reported `mail_transport_verified`. Inbox delivery was not independently checked. Hosted delivery, a private bucket, TLS/reverse proxy, shared rate limiting, multi-instance workers, alerting and backup restore remain deferred in [DEFERRED_AFTER_FRONTEND](DEFERRED_AFTER_FRONTEND.md). The current Onyx deployment is a competition acceptance environment, not a production service.
+The hosted stack now has TLS at the Vercel edge, a private evidence bucket, database-backed sessions, per-instance rate limiting and the daily cron catch-up. Remaining release work: rotate the SMTP app password that was used before rotation (`SMTP_URL` must be updated without pasting the new password into chat or Git), confirm inbox delivery from the hosted sender, run the independent-account peer signing check, and add alerting/backup-restore drills. On Vercel Hobby, cron frequency is daily, so the signing-read refresh and `/internal/sync` are what keep the cursor close to the tip between cron runs; a long backlog costs several bounded calls. The Onyx deployment remains a competition acceptance environment, not a payment or production service.

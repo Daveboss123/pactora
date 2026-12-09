@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Allow: /demo
+Disallow: /api/
+Disallow: /app/
+Disallow: /audit/
+Disallow: /invitations/
+Disallow: /setup
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password

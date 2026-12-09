@@ -44,6 +44,6 @@ After the account-context change, the web build and full local signed-browser su
 
 ## Still not proven by these tests
 
-- Hosted SMTP, private object storage, reverse-proxy/TLS, shared rate limiting, multi-instance workers and backup restore are deferred with [section 3](DEFERRED_AFTER_FRONTEND.md).
+- Hosted signup/verification, same-origin routing, private object upload/download and guarded catch-up sync were smoke-checked on 9 December 2026; see [deployment checks](DEPLOYMENT.md#hosted-application-vercel). Independent-account peer signing, inbox delivery confirmation, shared rate limiting, operations alerts and backup/restore remain unverified or incomplete per [the deferred operations list](DEFERRED_AFTER_FRONTEND.md).
 - Full manual accessibility, load, penetration and retention/deletion checks. Browser automation results and remaining limitations are in [frontend status](FRONTEND_STATUS.md).
 - Real customer data or customer wallets. No test or script may use them.
