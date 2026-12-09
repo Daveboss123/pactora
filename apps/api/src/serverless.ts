@@ -36,9 +36,9 @@ async function boot(): Promise<Runtime> {
     const chain: Chain = new RpcChain(c);
     let lastCleanup = 0;
 
-    const run = async (limit: number) => {
+    const run = async (limit: number, notify = true) => {
       const status = await syncOnce(db,c,chain,limit,limit > 6 ? 'catch-up' : 'serial');
-      if (c.SMTP_URL) await deliverNotifications(db,c,mail).catch(()=>{});
+      if (notify && c.SMTP_URL) await deliverNotifications(db,c,mail).catch(()=>{});
       return status;
     };
     const refresh = async () => {
@@ -52,7 +52,15 @@ async function boot(): Promise<Runtime> {
       return syncing;
     };
     const catchUp = async () => {
-      const status = await run(40);
+      // Vercel Hobby limits cron to daily and the function to 60s. Drain several
+      // batches per guarded call so an external 5-minute schedule keeps the
+      // cursor within a few blocks of the tip.
+      const deadline = Date.now() + 40_000;
+      let status = await run(40, false);
+      for (let batch = 0; batch < 7 && status.lag > 4 && Date.now() < deadline; batch++) {
+        status = await run(40, false);
+      }
+      if (c.SMTP_URL) await deliverNotifications(db,c,mail).catch(()=>{});
       if (Date.now() >= lastCleanup) {
         lastCleanup = Date.now() + 15 * 60_000;
         await cleanupUploads(db,blobs).catch(()=>console.warn('Pactora document cleanup failed'));

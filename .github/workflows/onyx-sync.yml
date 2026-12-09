@@ -1,0 +1,33 @@
+name: Onyx catch-up
+
+# Vercel Hobby runs crons at most once a day and caps a function at 60s. This
+# calls the guarded endpoint every five minutes so the hosted cursor stays near
+# the Onyx tip between real user actions. The endpoint is a no-op when caught up.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: onyx-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call the guarded sync endpoint
+        env:
+          SYNC_SECRET: ${{ secrets.PACTORA_SYNC_SECRET }}
+        run: |
+          if [ -z "$SYNC_SECRET" ]; then
+            echo "PACTORA_SYNC_SECRET is not configured" >&2
+            exit 1
+          fi
+          curl -fsS --retry 2 --retry-delay 5 --max-time 70 \
+            -H "Authorization: Bearer $SYNC_SECRET" \
+            https://pactora-eight.vercel.app/internal/sync
