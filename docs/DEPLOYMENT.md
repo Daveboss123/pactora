@@ -87,6 +87,8 @@ Still to verify before presenting it as a completed hosted acceptance: a second 
   ```
 
   To send a single test message, replace `--verify-only` with an address you control. An accepted message is not proof that it landed in the inbox. Startup checks the connection and logs `mail_transport_verified` or `mail_transport_unverified`; authentication mail failure logs omit the URL, address and token. Keep the credentials outside Git and shared/synced folders. Rotate an app password if it has been shared.
+
+  To rotate the hosted Gmail app password, create a new Google app password and save it as a single line in a file outside the repository (for example under `%TEMP%`). Run `node scripts/rotate-smtp.mjs <password-file> <smtp-user>`. The helper validates the 16-character value, builds the `smtps://` URL with the encoded user and password, pipes it to `vercel env add SMTP_URL` on stdin and never prints it. Redeploy afterwards, then delete the password file. Override `SMTP_HOST`/`SMTP_PORT` only for a different provider.
 - **Local drop folder** when `SMTP_URL` is empty and `NODE_ENV` is not `production`: one JSON file per message in `DEV_MAIL_DIR`. Do not use this in production. Without a provider, email cannot arrive in the recipient’s inbox.
 
 Notification email for purchase updates reuses the same transport (`apps/api/src/notifications.ts`) and is only dispatched when `SMTP_URL` is set, so a local stack with no provider still records in-app notifications and simply skips mail.

@@ -18,7 +18,7 @@ export async function deliverNotifications(db: Db,c: Config,send: Mail, max = 4)
       if (!notice) return false;
       try {
         await send({to:notice.email, subject:'A purchase has an update in Pactora',
-          text:`Sign in to Pactora to view the purchase update. ${c.APP_ORIGIN}/api/v1/purchase-orders/${notice.order_id}`});
+          text:`Sign in to Pactora to view the purchase update. ${c.APP_ORIGIN}/app/orders/${notice.order_id}`});
       } catch {
         const seconds = 60 * 2 ** notice.email_attempts;
         await tx.execute(sql`update notifications set email_attempts=email_attempts+1,email_due_at=now()+${seconds}*interval '1 second' where id=${notice.id}::bigint`);
