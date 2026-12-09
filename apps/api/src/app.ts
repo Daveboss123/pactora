@@ -56,7 +56,12 @@ export async function buildApp(deps: {config: Config; db: Db; pool: Pool; mail?:
   });
   app.setErrorHandler<FastifyError>((err,req,reply)=> {
     if (err instanceof Problem) return reply.code(err.status).send({error:{code:err.code,message:err.message,issues:err.issues,requestId:req.id}});
-    if (err.statusCode && err.statusCode>=400 && err.statusCode<500) return reply.code(err.statusCode).send({error:{code:`HTTP_${err.statusCode}`,message:'Request could not be accepted',requestId:req.id}});
+    if (err.statusCode && err.statusCode>=400 && err.statusCode<500) {
+      // Library errors (for example malformed bodies or auth failures) carry a
+      // type and code but no safe message; record only those identifiers.
+      req.log.warn({requestId:req.id,errorType:err.name,errorCode:err.code ?? null,errorBodyCode:(err as {body?:{code?:string}}).body?.code ?? null,status:err.statusCode},'request rejected');
+      return reply.code(err.statusCode).send({error:{code:`HTTP_${err.statusCode}`,message:'Request could not be accepted',requestId:req.id}});
+    }
     req.log.error({requestId:req.id,errorType:err.name},'request failed');
     return reply.code(500).send({error:{code:'INTERNAL_ERROR',message:'Request processing failed',requestId:req.id}});
   });

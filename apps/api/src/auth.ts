@@ -59,11 +59,15 @@ export function mailer(c: Config): Mail {
 
 export function identityProvider(pool: Pool, c: Config, send: Mail) {
   // Authentication links contain credentials. Never log the mail or the error payload.
-  const link = (to: string, subject: string, url: string) => {
-    void send({to, subject, text: `${subject}: ${url}`}).catch((error) => {
+  const link = async (to: string, subject: string, url: string) => {
+    try {
+      // Await delivery: a serverless invocation can be frozen as soon as the
+      // response is sent, so a fire-and-forget send may never leave the process.
+      await send({to, subject, text: `${subject}: ${url}`});
+    } catch (error) {
       // Codes only: the message body contains a single-use token and must never reach a log.
       console.error('Authentication email delivery failed', {code: (error as {code?: string}).code ?? 'UNKNOWN'});
-    });
+    }
   };
   return betterAuth({
     database: pool, appName: 'Pactora', baseURL: c.APP_ORIGIN, basePath, secret: c.AUTH_SECRET,
