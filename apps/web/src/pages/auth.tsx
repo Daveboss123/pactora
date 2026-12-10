@@ -36,25 +36,30 @@ export function AuthShell({
 }) {
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      <header className="mx-auto flex w-full max-w-[1040px] items-center justify-between px-5 py-5 sm:px-8">
-        <Link to="/" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora home">
-          <BrandLogo />
-        </Link>
-        <Link to="/" className="-mr-2 flex items-center gap-1.5 rounded-md px-2 py-3 text-[13px] font-medium text-ink-2 hover:text-ink">
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Back to home
-        </Link>
+      <a href="#main" className="sr-only-focusable fixed top-3 left-3 z-50 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white">
+        Skip to content
+      </a>
+      <header className="border-b border-line bg-surface">
+        <div className="public-rail flex h-16 items-center justify-between gap-3">
+          <Link to="/" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora home">
+            <BrandLogo />
+          </Link>
+          <Link to="/" className="public-nav-link -mr-3 gap-2">
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back to home
+          </Link>
+        </div>
       </header>
-      <main className="flex flex-1 items-start justify-center px-5 py-6 sm:px-8 sm:py-10">
-        <div className={cn('w-full', wide ? 'max-w-[560px]' : 'max-w-[408px]')}>
-          <h1 className="text-[26px] leading-[32px] font-semibold tracking-[-0.02em] text-ink">{title}</h1>
-          {description ? <p className="mt-2 text-sm leading-6 text-ink-2">{description}</p> : null}
-          <div className="mt-6 rounded-xl border border-line bg-surface p-5 sm:p-6">{children}</div>
+      <main id="main" tabIndex={-1} className="public-rail flex flex-1 items-start justify-center py-8 sm:py-14">
+        <div className={cn('w-full', wide ? 'max-w-[560px]' : 'max-w-[440px]')}>
+          <h1 className="public-title">{title}</h1>
+          {description ? <p className="mt-3 text-sm leading-6 text-ink-2">{description}</p> : null}
+          <div className="mt-6 rounded-xl border border-line border-t-2 border-t-primary bg-surface p-5 sm:p-7">{children}</div>
           {footer ? <div className="mt-5 text-center text-[13px] leading-5 text-ink-2">{footer}</div> : null}
         </div>
       </main>
-      <footer className="mx-auto w-full max-w-[1040px] px-5 py-6 text-xs leading-5 text-ink-3 sm:px-8">
-        Pactora keeps purchase records private to the organisations that share them.
+      <footer className="border-t border-line bg-surface">
+        <p className="public-rail py-5 text-xs leading-5 text-ink-3">Pactora keeps purchase records private to the organisations that share them.</p>
       </footer>
     </div>
   );

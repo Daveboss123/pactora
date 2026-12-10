@@ -43,7 +43,7 @@ const buttonSizes: Record<ButtonSize, string> = {
 
 export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', className?: string) {
   return cn(
-    'inline-flex select-none items-center justify-center rounded-md font-medium whitespace-nowrap transition-colors duration-150',
+    'pressable inline-flex select-none items-center justify-center rounded-md font-medium whitespace-nowrap',
     'disabled:pointer-events-none disabled:opacity-55',
     buttonVariants[variant],
     buttonSizes[size],
@@ -76,8 +76,8 @@ export function Button({
 /* -------------------------------------------------------------------- forms */
 
 const fieldClass =
-  'w-full rounded-md border border-line bg-surface px-3 text-sm text-ink placeholder:text-ink-3 ' +
-  'transition-colors hover:border-ink-3/70 focus:border-primary focus:outline-none ' +
+  'w-full rounded-md border border-control bg-surface px-3 text-sm text-ink placeholder:text-ink-3 ' +
+  'transition-colors hover:border-ink-3 focus:border-primary ' +
   'aria-invalid:border-danger aria-invalid:hover:border-danger ' +
   'disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-2';
 
@@ -206,7 +206,7 @@ export function CardHeader({ title, description, actions }: { title: ReactNode; 
   return (
     <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
-        <h2 className="text-[15px] leading-[22px] font-semibold text-ink">{title}</h2>
+        <h2 className="text-base leading-6 font-semibold text-ink">{title}</h2>
         {description ? <p className="mt-1 max-w-2xl text-[13px] leading-5 text-ink-2">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
@@ -314,7 +314,8 @@ export function Popover({
   width = 240,
   className,
   panelClassName,
-  ariaLabel
+  ariaLabel,
+  triggerLabel
 }: {
   label: ReactNode;
   children: ReactNode;
@@ -323,6 +324,7 @@ export function Popover({
   className?: string;
   panelClassName?: string;
   ariaLabel?: string;
+  triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
@@ -391,7 +393,7 @@ export function Popover({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={ariaLabel}
+        aria-label={triggerLabel ?? ariaLabel}
         onClick={() => setOpen((value) => !value)}
         className="flex w-full items-center rounded-md text-left focus-visible:outline-offset-2"
       >

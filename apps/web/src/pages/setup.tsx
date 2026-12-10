@@ -88,8 +88,8 @@ export function SetupPage() {
       <main className="mx-auto w-full max-w-[1040px] px-5 py-8 sm:px-8 sm:py-12">
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-12">
           <div className="max-w-[600px]">
-            <h1 className="text-[26px] leading-[32px] font-semibold tracking-[-0.02em] text-ink">Set up your organisation</h1>
-            <p className="mt-2 text-sm leading-6 text-ink-2">
+            <h1 className="public-title">Set up your organisation</h1>
+            <p className="mt-3 text-sm leading-6 text-ink-2">
               This creates a separate workspace with its own orders, members and wallet authority. You can create another organisation
               later from the organisation switcher.
             </p>
@@ -114,7 +114,7 @@ export function SetupPage() {
                       <label
                         key={option.value}
                         className={cn(
-                          'flex cursor-pointer flex-col gap-2 rounded-lg border p-3.5 transition-colors',
+                          'flex cursor-pointer flex-col gap-2 rounded-lg border p-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
                           selected ? 'border-primary bg-primary-soft/50' : 'border-line bg-surface hover:bg-surface-2/70'
                         )}
                       >

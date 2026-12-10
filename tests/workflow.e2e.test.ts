@@ -403,6 +403,7 @@ test('PostgreSQL + real local Gno: two businesses sign, reconcile, resolve and r
     await deliverNotifications(db,c,async()=>{throw new Error('isolated test mail outage');},1);
     const indexed=await one<{count:string}>(db,sql`select count(*) from notifications where email_attempts=1 and email_sent_at is null`);
     assert.equal(indexed?.count,'1');
+    await db.execute(sql`update notifications set email_due_at=now()+interval '1 hour' where email_sent_at is null and email_attempts=0`);
     await db.execute(sql`update notifications set email_due_at=now()-interval '1 minute' where email_attempts=1`);
     const delivered: string[]=[];
     await deliverNotifications(db,c,async msg=>{delivered.push(msg.text);},1);

@@ -733,7 +733,7 @@ async function main() {
     stage = 'buyer revokes the auditor grant';
     await buyer.page.goto(poURL);
     await openOrderSection(buyer.page, 'access');
-    await buyer.page.getByRole('button', { name: /^Revoke auditor/ }).click();
+    await buyer.page.getByRole('button', { name: /^Revoke access for auditor/ }).click();
     await buyer.page.getByRole('button', { name: 'Confirm revoke', exact: true }).click();
     await buyer.page.getByText('No auditor has claimed access to this order.', { exact: true }).waitFor();
     const grants = await call(buyer.context, 'GET', `/purchase-orders/${order.id}/auditors?orgId=${org.id}`);

@@ -102,6 +102,14 @@ All steps below were exercised in the same browser run, each signed by the party
 - Tables become stacked lists below `sm`; the tables themselves stay for wider viewports.
 - `prefers-reduced-motion` is honoured in `styles.css`.
 
+### Ledger polish (10 December 2026)
+
+- The public pages use one content rail and a sample invoice comparison. The specimen and buyer/supplier walkthrough remain fictional and make no API or wallet calls. The Onyx section retains the original proof links, block heights and hashes from the separate signed browser run.
+- The workspace keeps the existing navigation, permissions and signing actions. The acting organisation has clearer emphasis, the overview uses a ruled work summary, and forms and order disclosures have more visible keyboard focus. There are no dependency, route, schema, role or chain changes.
+- Local production build and browser smoke checks passed. Chromium exercised `/`, `/demo`, `/sign-in` and `/sign-up` at 320, 390, 768, 844 (landscape), 1024 and 1440 px with no automated accessibility violations or document overflow. The keyboard menu, FAQ, perspective and step controls, sample/proof expansion, auth field labels, reduced motion and a 4× CPU-throttled mobile route transition were checked.
+- The full local signed browser regression then passed: two-wallet signing without Adena, API restart and `UNKNOWN` before confirmation, draft conflict and reload, notifications, activity filters, keyboard dialog focus, evidence preview and exact-byte download, supplier search, auditor revoke, and the 390/1440 px scans. `axe-core` 4.14.1 rejected explicit labels that omit the visible text, so the organisation switcher, account menu, unread badge and auditor revoke button now carry accessible names that include it. This is local `gnodev` QA, not new hosted or Onyx evidence.
+- This is local visual and workflow QA, not new hosted or Onyx acceptance. See [test plan](TEST_PLAN.md#browser-regression) for detailed results.
+
 ## Remaining coverage and limitations
 
 - The Onyx order run did not exercise independent buyer/supplier sign-ins, because both profiles used the same account. A hosted run now has separate verified accounts and passes draft/private access isolation, but the peer wallet-signing and counterparty-notification checks still need Adena on Onyx.

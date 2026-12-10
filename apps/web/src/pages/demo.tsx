@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, Check, CircleAlert, FileText, Info, PackageCheck, ReceiptText, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, CircleAlert, FileText, Info, PackageCheck, ReceiptText, ShieldCheck } from 'lucide-react';
 import { BrandLogo } from '@/components/brand';
 import { OnyxEvidence } from '@/components/onyx-evidence';
 import { useDocumentTitle } from '@/components/states';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, buttonClass } from '@/components/ui';
 import { adenaDownload } from '@/lib/adena';
 import { cn } from '@/lib/utils';
 
@@ -122,126 +122,85 @@ export function DemoPage() {
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-line bg-canvas">
-        <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center gap-4 px-5 sm:px-8">
+      <header className="public-header">
+        <div className="public-rail flex h-16 items-center gap-3 lg:h-[72px]">
           <Link to="/" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora home">
             <BrandLogo />
           </Link>
           <span className="hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
           <span className="hidden text-[13px] text-ink-2 sm:block">Guided tour</span>
           <div className="ml-auto flex items-center gap-2">
-            <Link to="/sign-in" className="hidden rounded-md px-3 py-2 text-[13px] font-medium text-ink-2 hover:text-ink sm:block">
+            <Link to="/sign-in" className="public-nav-link hidden sm:inline-flex">
               Sign in
             </Link>
-            <Link
-              to="/sign-up"
-              className="inline-flex h-10 items-center rounded-md bg-primary px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-primary-strong sm:h-9"
-            >
+            <Link to="/sign-up" className={buttonClass('primary', 'md', 'px-3 sm:px-4')}>
               Create account
             </Link>
           </div>
         </div>
       </header>
 
-      <main id="main">
-        <section className="mx-auto w-full max-w-[1120px] px-5 pt-10 pb-8 sm:px-8 sm:pt-14">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="info" dot={false}>
-              Sample data
-            </Badge>
-            <span className="text-[12.5px] text-ink-3">Read-only tour · no sign-in or wallet needed</span>
-          </div>
-          <h1 className="mt-4 max-w-[24ch] text-[clamp(28px,4.4vw,42px)] leading-[1.08] font-semibold tracking-[-0.03em] text-ink">
-            Follow one purchase order from agreed terms to a closed issue.
-          </h1>
-          <p className="mt-4 max-w-[62ch] text-[15px] leading-[26px] text-ink-2">
-            An invoice overcharges for one item. Follow four steps to see how the buyer finds the difference, the supplier corrects it, and both sides sign closure.
-          </p>
+      <main id="main" tabIndex={-1} className="scroll-mt-20">
+        <div className="border-b border-line bg-surface">
+          <div className="public-rail grid items-start gap-8 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12 lg:py-16">
+            <section className="min-w-0">
+              <p className="public-kicker">Fictional walkthrough</p>
+              <h1 className="public-title mt-4 max-w-[22ch]">Follow one purchase order from terms to closure</h1>
+              <p className="public-lead mt-4">
+                An invoice overcharges for one item. See how the buyer finds the difference, the supplier corrects it, and both sides sign closure.
+              </p>
 
-          <div className="mt-6 flex flex-wrap gap-2.5">
-            <a href="#walkthrough" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-strong">
-              Start the walkthrough <ArrowRight className="size-4" aria-hidden="true" />
-            </a>
-            <a href="#onyx-proof" className="inline-flex min-h-11 items-center rounded-md border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-2">See Onyx evidence</a>
-          </div>
-          <p className="mt-3 text-xs leading-5 text-ink-2">The walkthrough is fictional. The real testnet evidence is shown separately below.</p>
-        </section>
-
-        <section aria-label="Sample order summary" className="mx-auto w-full max-w-[1120px] px-5 pb-8 sm:px-8">
-          <div className="overflow-hidden rounded-lg border border-line bg-surface">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[12.5px] text-ink">{sample.reference}</span>
-                <span className="text-ink-3" aria-hidden="true">
-                  ·
-                </span>
-                <span className="text-[12.5px] text-ink-2">Purchase order</span>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <a href="#walkthrough" className={buttonClass('primary', 'lg')}>
+                  Start the walkthrough <ArrowRight className="public-arrow size-4" aria-hidden="true" />
+                </a>
+                <a href="#onyx-proof" className={buttonClass('secondary', 'lg')}>See Onyx evidence</a>
               </div>
-              <div className="flex items-center gap-2">
-                <Badge tone="neutral" dot={false}>
-                  Sample
-                </Badge>
+              <p className="mt-4 max-w-[54ch] text-[13px] leading-5 text-ink-2">No sign-in or wallet needed. The confirmed testnet actions below come from a separate run.</p>
+            </section>
+
+            <section aria-label="Sample order summary" className="min-w-0 rounded-xl border border-line bg-surface">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-t-[11px] bg-docket px-5 py-4 text-docket-ink">
+                <span className="flex items-center gap-2 text-[13px] font-medium"><FileText className="size-4" aria-hidden="true" /> Sample purchase order</span>
+                <span className="font-mono text-xs text-docket-muted">{sample.reference}</span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line bg-canvas px-5 py-4">
+                <div>
+                  <p className="text-[13px] text-ink-2">Agreed total</p>
+                  <p className="mt-1 text-3xl font-semibold tracking-tight text-ink tabular">£{sample.subtotal}</p>
+                </div>
                 <Badge tone="success">Order closed</Badge>
               </div>
-            </div>
-            <dl className="grid gap-x-8 gap-y-4 px-5 py-4 text-[13px] sm:grid-cols-3">
-              <div>
-                <dt className="text-xs text-ink-3">Buyer</dt>
-                <dd className="mt-0.5 font-medium text-ink">{sample.buyer}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-ink-3">Supplier</dt>
-                <dd className="mt-0.5 font-medium text-ink">{sample.supplier}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-ink-3">Agreed total · due {sample.dueDate}</dt>
-                <dd className="mt-0.5 font-medium tabular text-ink">£{sample.subtotal}</dd>
-              </div>
-            </dl>
-            <details className="border-t border-line">
-              <summary className="min-h-11 cursor-pointer rounded-md px-5 py-3 text-[13px] font-medium text-ink">See sample order lines</summary>
-              <div className="overflow-x-auto border-t border-line" role="region" aria-label="Sample order lines" tabIndex={0}>
-              <table className="w-full min-w-[560px] text-left text-[13px]">
-                <caption className="sr-only">Sample order lines</caption>
-                <thead>
-                  <tr className="border-b border-line bg-canvas/60 text-xs text-ink-3">
-                    <th scope="col" className="px-5 py-2.5 font-medium">
-                      SKU
-                    </th>
-                    <th scope="col" className="px-3 py-2.5 font-medium">
-                      Description
-                    </th>
-                    <th scope="col" className="px-3 py-2.5 text-right font-medium">
-                      Quantity
-                    </th>
-                    <th scope="col" className="px-3 py-2.5 text-right font-medium">
-                      Unit price
-                    </th>
-                    <th scope="col" className="px-5 py-2.5 text-right font-medium">
-                      Line total
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {sample.lines.map((line) => (
-                    <tr key={line.sku}>
-                      <td className="px-5 py-3 font-mono text-[12px] whitespace-nowrap text-ink-2">{line.sku}</td>
-                      <td className="px-3 py-3 text-ink">{line.description}</td>
-                      <td className="px-3 py-3 text-right tabular whitespace-nowrap text-ink-2">
-                        {line.quantity} {line.unit}
-                      </td>
-                      <td className="px-3 py-3 text-right tabular whitespace-nowrap text-ink-2">£{line.price}</td>
-                      <td className="px-5 py-3 text-right tabular whitespace-nowrap text-ink">£{line.total}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
-            </details>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-5 py-4 text-sm">
+                <div>
+                  <dt className="text-xs text-ink-3">Buyer</dt>
+                  <dd className="mt-1 font-medium text-ink">{sample.buyer}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-3">Supplier</dt>
+                  <dd className="mt-1 font-medium text-ink">{sample.supplier}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-xs text-ink-3">Delivery due</dt>
+                  <dd className="mt-1 font-medium text-ink">{sample.dueDate}</dd>
+                </div>
+              </dl>
+              <details className="group border-t border-line">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-b-lg px-5 py-3 text-sm font-medium text-ink hover:bg-canvas [&::-webkit-details-marker]:hidden">
+                  See sample order lines
+                  <ChevronDown className="size-4 shrink-0 text-ink-3 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <SampleOrderLines />
+              </details>
+            </section>
           </div>
-        </section>
+        </div>
 
-        <section id="walkthrough" aria-label="Guided steps" className="mx-auto w-full max-w-[1120px] scroll-mt-24 px-5 pb-14 sm:px-8 sm:pb-20">
+        <section id="walkthrough" aria-labelledby="walkthrough-title" className="public-rail public-section scroll-mt-24">
+          <div className="mb-6">
+            <h2 id="walkthrough-title" className="public-title">Walk through the sample order</h2>
+            <p className="mt-3 text-sm leading-6 text-ink-2">Choose a side, then follow the same record through four steps.</p>
+          </div>
           <div className="grid gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:items-start lg:gap-8">
             <div className="flex flex-col gap-6">
               <fieldset className="min-w-0">
@@ -278,7 +237,7 @@ export function DemoPage() {
                 </div>
               </fieldset>
 
-              <ol className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-1">
+              <ol className="grid grid-cols-2 gap-px rounded-lg border border-line bg-line lg:grid-cols-1">
                 {steps.map((row, index) => {
                   const Icon = row.icon;
                   const selected = row.id === step.id;
@@ -289,13 +248,13 @@ export function DemoPage() {
                         aria-current={selected ? 'step' : undefined}
                         onClick={() => setActive(row.id)}
                         className={cn(
-                          'flex h-full w-full items-start gap-2 px-3 py-3 text-left transition-colors sm:gap-3 sm:px-4',
-                          selected ? 'bg-primary-soft/60' : 'hover:bg-surface-2'
+                          'flex h-full w-full items-start gap-2 border-l-2 border-transparent px-3 py-3 text-left transition-colors focus-visible:-outline-offset-2 sm:gap-3 sm:px-4',
+                          selected ? 'border-l-primary bg-primary-soft' : 'hover:bg-surface-2'
                         )}
                       >
                         <span
                           className={cn(
-                            'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular',
+                            'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-sm text-xs font-semibold tabular',
                             selected ? 'bg-primary text-white' : 'bg-surface-2 text-ink-2'
                           )}
                         >
@@ -315,24 +274,23 @@ export function DemoPage() {
               </ol>
             </div>
 
-            <div className="min-w-0 rounded-lg border border-line bg-surface">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
+            <div className="min-w-0 rounded-xl border border-line bg-surface">
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-t-[11px] border-b border-line bg-surface-2/60 px-5 py-4 sm:px-6">
                 <div className="flex items-start gap-3">
                   <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-2 text-ink-2">
                     <StepIcon className="size-4" aria-hidden="true" />
                   </span>
                   <div>
                     <p className="text-xs text-ink-3">
-                      Step {stepIndex + 1} of {steps.length} ·{' '}
-                      {perspective === 'buyer' ? 'Buyer view' : 'Supplier view'}
+                      {perspective === 'buyer' ? 'Buyer' : 'Supplier'} view, step {stepIndex + 1} of {steps.length}
                     </p>
-                    <h2 className="mt-0.5 text-[15px] font-semibold text-ink">{view.title}</h2>
+                    <h3 className="mt-1 text-lg leading-6 font-semibold tracking-tight text-ink">{view.title}</h3>
                   </div>
                 </div>
                 <Badge tone={step.tone}>{step.status}</Badge>
               </div>
 
-              <div className="flex flex-col gap-5 px-5 py-5">
+              <div className="flex flex-col gap-5 p-5 sm:p-6">
                 <p className="text-sm leading-6 text-ink-2">{view.body}</p>
 
                 <ul className="space-y-2.5">
@@ -354,7 +312,7 @@ export function DemoPage() {
                   <Button variant="secondary" disabled={stepIndex === 0} onClick={() => setActive(steps[stepIndex - 1].id)}>Previous step</Button>
                   {stepIndex < steps.length - 1 ? (
                     <Button variant="primary" onClick={() => setActive(steps[stepIndex + 1].id)}>Next step <ArrowRight className="size-4" aria-hidden="true" /></Button>
-                  ) : <a href="#onyx-proof" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-strong">See Onyx evidence</a>}
+                  ) : <a href="#onyx-proof" className={buttonClass('primary')}>See Onyx evidence</a>}
                 </div>
               </div>
             </div>
@@ -364,9 +322,9 @@ export function DemoPage() {
         <OnyxEvidence />
 
         <section className="border-b border-line bg-surface">
-          <div className="mx-auto w-full max-w-[1120px] px-5 py-12 sm:px-8 sm:py-14">
-            <h2 className="text-[20px] leading-7 font-semibold tracking-[-0.02em] text-ink">What this tour does and does not claim</h2>
-            <div className="mt-6 grid gap-6 sm:grid-cols-3">
+          <div className="public-rail public-section">
+            <h2 className="public-title">What this tour does and does not claim</h2>
+            <div className="mt-6 grid gap-6 border-t border-line pt-5 sm:grid-cols-3">
               <div>
                 <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
                   <Info className="size-3.5 text-info" aria-hidden="true" />
@@ -400,27 +358,20 @@ export function DemoPage() {
           </div>
         </section>
 
-        <section className="mx-auto w-full max-w-[1120px] px-5 py-12 sm:px-8 sm:py-16">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <section className="public-rail public-section">
+          <div className="flex flex-wrap items-end justify-between gap-5">
             <div>
-              <h2 className="text-[24px] leading-[32px] font-semibold tracking-[-0.025em] text-ink">Try it on a real order.</h2>
+              <h2 className="public-title">Try it on a testnet order</h2>
               <p className="mt-2 max-w-[52ch] text-sm leading-6 text-ink-2">
-                Create an account, set up your organisation, then invite a supplier to one order. The tour above uses the
-                same screens you will work in.
+                Create an account, set up your organisation, then invite a supplier to try the same workflow on Onyx.
               </p>
             </div>
-            <div className="flex flex-col gap-2.5 sm:flex-row">
-              <Link
-                to="/sign-up"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary-strong"
-              >
+            <div className="flex flex-wrap gap-3">
+              <Link to="/sign-up" className={buttonClass('primary', 'lg')}>
                 Create an account
-                <ArrowRight className="size-4" aria-hidden="true" />
+                <ArrowRight className="public-arrow size-4" aria-hidden="true" />
               </Link>
-              <Link
-                to="/"
-                className="inline-flex h-11 items-center justify-center rounded-md border border-line bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
-              >
+              <Link to="/" className={buttonClass('secondary', 'lg')}>
                 Back to home
               </Link>
             </div>
@@ -433,14 +384,13 @@ export function DemoPage() {
             <p className="mt-1.5 max-w-[78ch] text-[13px] leading-[21px] text-ink-2">
               You can still create an account and review the workspace. Approving an organisation, linking a wallet and signing
               an order need Adena switched to the Onyx testnet with a little GNOT for fees. Install Adena, add the Onyx network,
-              then use the official Gno faucet. Without them, the walkthrough above shows the complete signed flow without
-              pretending a local action happened on testnet.
+              then use the official Gno faucet. The fictional walkthrough above shows the same steps without using a wallet.
             </p>
             <div className="mt-2 flex flex-wrap gap-x-4">
-              <a href={adenaDownload} target="_blank" rel="noreferrer" className="inline-flex items-center py-1 text-[13px] font-medium text-primary hover:underline">
+              <a href={adenaDownload} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-sm text-[13px] font-medium text-primary underline underline-offset-4 hover:text-primary-strong">
                 Get Adena
               </a>
-              <a href="https://faucet.gno.land" target="_blank" rel="noreferrer" className="inline-flex items-center py-1 text-[13px] font-medium text-primary hover:underline">
+              <a href="https://faucet.gno.land" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-sm text-[13px] font-medium text-primary underline underline-offset-4 hover:text-primary-strong">
                 Open the Gno faucet
               </a>
             </div>
@@ -449,24 +399,54 @@ export function DemoPage() {
       </main>
 
       <footer className="border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-3 px-5 py-7 text-[12.5px] leading-5 text-ink-3 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+        <div className="public-rail flex flex-wrap items-center justify-between gap-4 py-6 text-[13px] leading-5 text-ink-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <BrandLogo small />
             <span>The purchase record both sides can check.</span>
           </div>
-          <div className="-my-2 flex flex-wrap items-center gap-x-4 gap-y-0">
-            <Link to="/" className="inline-flex items-center py-2 hover:text-ink-2">
+          <div className="-mx-3 flex flex-wrap items-center">
+            <Link to="/" className="public-nav-link">
               Home
             </Link>
-            <Link to="/sign-in" className="inline-flex items-center py-2 hover:text-ink-2">
+            <Link to="/sign-in" className="public-nav-link">
               Sign in
             </Link>
-            <Link to="/sign-up" className="inline-flex items-center py-2 hover:text-ink-2">
+            <Link to="/sign-up" className="public-nav-link">
               Create account
             </Link>
           </div>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function SampleOrderLines() {
+  return (
+    <div className="overflow-x-auto rounded-b-xl border-t border-line focus-visible:-outline-offset-2" role="region" aria-label="Sample order lines" tabIndex={0}>
+      <table className="w-full min-w-[34rem] text-left text-[13px]">
+        <caption className="sr-only">Sample order lines</caption>
+        <thead className="border-b border-line bg-canvas text-xs text-ink-2">
+          <tr>
+            <th scope="col" className="px-4 py-3 font-medium">SKU</th>
+            <th scope="col" className="px-3 py-3 font-medium">Description</th>
+            <th scope="col" className="px-3 py-3 text-right font-medium">Quantity</th>
+            <th scope="col" className="px-3 py-3 text-right font-medium">Unit price</th>
+            <th scope="col" className="px-4 py-3 text-right font-medium whitespace-nowrap">Line total</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {sample.lines.map((line) => (
+            <tr key={line.sku}>
+              <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-ink-2">{line.sku}</td>
+              <td className="px-3 py-3 text-ink">{line.description}</td>
+              <td className="px-3 py-3 text-right whitespace-nowrap text-ink-2">{line.quantity} {line.unit}</td>
+              <td className="px-3 py-3 text-right whitespace-nowrap text-ink-2">£{line.price}</td>
+              <td className="px-4 py-3 text-right whitespace-nowrap text-ink">£{line.total}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

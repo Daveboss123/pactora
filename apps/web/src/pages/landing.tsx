@@ -1,11 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Check, ChevronDown, Menu, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, FileText, Menu, ShieldCheck, X } from 'lucide-react';
 import { BrandLogo } from '@/components/brand';
 import { useDocumentTitle } from '@/components/states';
-import { Badge } from '@/components/ui';
+import { buttonClass } from '@/components/ui';
 import { closureHeight, verifiedActionCount } from '@/lib/onyx-proof';
-import { cn } from '@/lib/utils';
 
 const nav = [
   { href: '#product', label: 'Product' },
@@ -20,171 +19,123 @@ export function LandingPage() {
   const [search] = useSearchParams();
   const verified = search.get('verified') === 'true';
   const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="min-h-screen bg-surface">
       <a href="#main" className="sr-only-focusable fixed top-3 left-3 z-50 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white">
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b border-line bg-canvas">
-        <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center gap-4 px-5 sm:px-8 lg:gap-8">
+      <header className="public-header" onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          setOpen(false);
+          menuButton.current?.focus();
+        }
+      }}>
+        <div className="public-rail flex h-16 items-center gap-4 lg:h-[72px] lg:gap-8">
           <Link to="/" className="inline-flex min-h-11 items-center rounded-md" aria-label="Pactora home">
             <BrandLogo />
           </Link>
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Sections">
-            {nav.map((item) =>
-              item.href.startsWith('/') ? (
-                <Link
-                  key={item.href}
-                  to={item.href}
-                  className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
-                >
-                  {item.label}
-                </Link>
-              ) : (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
-                >
-                  {item.label}
-                </a>
-              )
-            )}
+          <nav className="mx-auto hidden items-center lg:flex" aria-label="Sections">
+            <SectionLinks />
           </nav>
-          <div className="ml-auto hidden items-center gap-2 md:flex">
-            <Link to="/sign-in" className="rounded-md px-3 py-2 text-[13px] font-medium text-ink-2 hover:text-ink">
+          <div className="ml-auto hidden items-center gap-2 lg:flex">
+            <Link to="/sign-in" className="public-nav-link">
               Sign in
             </Link>
             <Link
               to="/sign-up"
-              className="inline-flex h-10 items-center rounded-md bg-primary px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-primary-strong sm:h-9"
+              className={buttonClass('primary', 'lg')}
             >
               Create account
             </Link>
           </div>
           <button
+            ref={menuButton}
             type="button"
-            className="ml-auto flex size-10 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 md:hidden"
+            className="pressable ml-auto flex size-11 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 lg:hidden"
             aria-label={open ? 'Close menu' : 'Open menu'}
             aria-expanded={open}
+            aria-controls="landing-nav"
             onClick={() => setOpen((value) => !value)}
           >
             {open ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
           </button>
         </div>
-        {open ? (
-          <div className="border-t border-line bg-surface px-5 py-4 md:hidden">
+        <div id="landing-nav" hidden={!open} className="max-h-[calc(100dvh_-_4rem)] overflow-y-auto overscroll-contain border-t border-line bg-surface lg:hidden">
+          <div className="public-rail py-4">
             <nav className="flex flex-col" aria-label="Sections">
-              {nav.map((item) =>
-                item.href.startsWith('/') ? (
-                  <Link
-                    key={item.href}
-                    to={item.href}
-                    onClick={() => setOpen(false)}
-                    className="rounded-md px-2 py-2.5 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
-                  >
-                    {item.label}
-                  </Link>
-                ) : (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setOpen(false)}
-                    className="rounded-md px-2 py-2.5 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
-                  >
-                    {item.label}
-                  </a>
-                )
-              )}
+              <SectionLinks onSelect={() => setOpen(false)} />
             </nav>
             <div className="mt-3 flex flex-col gap-2 border-t border-line pt-4">
-              <Link
-                to="/sign-in"
-                className="inline-flex h-11 items-center justify-center rounded-md border border-line bg-surface text-sm font-medium text-ink"
-              >
+              <Link to="/sign-in" className={buttonClass('secondary', 'lg')}>
                 Sign in
               </Link>
-              <Link
-                to="/sign-up"
-                className="inline-flex h-11 items-center justify-center rounded-md bg-primary text-sm font-medium text-white"
-              >
+              <Link to="/sign-up" className={buttonClass('primary', 'lg')}>
                 Create account
               </Link>
             </div>
           </div>
-        ) : null}
+        </div>
       </header>
 
-      <main id="main">
+      <main id="main" tabIndex={-1} className="scroll-mt-20">
         {verified ? (
           <div className="border-b border-success/25 bg-success-soft">
-            <div className="mx-auto flex max-w-[1120px] items-center gap-2 px-5 py-3 text-[13px] text-success sm:px-8" role="status">
+            <div className="public-rail flex items-center gap-2 py-3 text-sm text-success" role="status">
               <Check className="size-4" aria-hidden="true" />
               Email verified. Sign in to create or join your organisation.
             </div>
           </div>
         ) : null}
 
-        <section className="mx-auto w-full max-w-[1120px] px-5 pt-12 pb-14 sm:px-8 sm:pt-16 sm:pb-20 lg:grid lg:grid-cols-[minmax(0,1fr)_460px] lg:items-center lg:gap-12">
-          <div>
-            <p className="text-[13px] font-medium text-primary">Purchase records for buyer and supplier</p>
-            <h1 className="mt-4 max-w-[19ch] text-[clamp(34px,5.8vw,56px)] leading-[1.04] font-semibold tracking-[-0.038em] text-ink">
-              When an invoice doesn't match, both sides can see why.
-            </h1>
-            <p className="mt-5 max-w-[52ch] text-[15px] leading-[26px] text-ink-2">
-              Compare the invoice with what you agreed and what arrived. Pactora gives buyers and suppliers one private record, with approvals signed in their own wallets and verified on Gno.land.
+        <section className="landing-hero public-rail">
+          <div className="min-w-0">
+            <p className="public-kicker">One purchase record for both sides</p>
+            <h1 className="public-display mt-5 max-w-[14ch]">When the invoice doesn’t match</h1>
+            <p className="public-lead mt-5">
+              <strong className="font-semibold text-ink">Both sides can see why.</strong> Compare what was ordered, what arrived and what was billed in one private record. Buyers and suppliers sign approvals with their own wallets, and Pactora verifies them on Gno.land.
             </p>
-            <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
-              <Link
-                to="/demo"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary-strong"
-              >
+            <div className="mt-8 grid gap-3 min-[390px]:grid-cols-2 sm:flex sm:flex-wrap">
+              <Link to="/demo" className={buttonClass('primary', 'lg', 'h-auto min-h-12 px-3 py-2 text-center whitespace-normal sm:px-5')}>
                 Explore the demo
-                <ArrowRight className="size-4" aria-hidden="true" />
+                <ArrowRight className="public-arrow size-4" aria-hidden="true" />
               </Link>
-              <Link
-                to="/demo#onyx-proof"
-                className="inline-flex h-11 items-center justify-center rounded-md border border-line bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
-              >
+              <Link to="/demo#onyx-proof" className={buttonClass('secondary', 'lg', 'h-auto min-h-12 px-3 py-2 text-center whitespace-normal sm:px-5')}>
                 See Onyx evidence
               </Link>
             </div>
-            <p className="mt-4 text-[12.5px] leading-5 text-ink-2">No sign-in or wallet needed for the walkthrough.</p>
-            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-line pt-4 text-xs text-ink-2">
-              <div><dt>Verified order actions</dt><dd className="mt-0.5 text-base font-semibold text-ink tabular">{verifiedActionCount} on Onyx</dd></div>
-              <div><dt>Final closure on testnet</dt><dd className="mt-0.5 text-base font-semibold text-ink tabular">Block {closureHeight}</dd></div>
-            </dl>
+            <p className="mt-4 text-[13px] leading-5 text-ink-3">No sign-in or wallet needed for the walkthrough.</p>
           </div>
 
           <RecordSpecimen />
         </section>
 
-        <section id="product" className="scroll-mt-24 border-y border-line bg-surface">
-          <div className="mx-auto grid w-full max-w-[1120px] gap-10 px-5 py-14 sm:px-8 sm:py-16 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-16">
+        <section id="product" className="scroll-mt-24 border-y border-line bg-canvas">
+          <div className="public-rail public-section grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] lg:gap-16">
             <div>
-              <h2 className="text-[22px] leading-[30px] font-semibold tracking-[-0.02em] text-ink">
+              <h2 className="public-title max-w-[20ch]">
                 The order is shared. The record of it usually is not.
               </h2>
             </div>
-            <div className="grid gap-8 sm:grid-cols-2">
+            <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
               <div>
-                <h3 className="text-[13px] font-semibold text-ink">The terms live in email</h3>
-                <p className="mt-1.5 text-sm leading-6 text-ink-2">
+                <h3 className="text-base font-semibold text-ink">The terms live in email</h3>
+                <p className="mt-2 text-sm leading-6 text-ink-2">
                   Quantities, prices and due dates are agreed across threads, calls and a spreadsheet. Nobody can say which version both
                   sides accepted.
                 </p>
               </div>
               <div>
-                <h3 className="text-[13px] font-semibold text-ink">The delivery lives somewhere else</h3>
-                <p className="mt-1.5 text-sm leading-6 text-ink-2">
+                <h3 className="text-base font-semibold text-ink">The delivery lives somewhere else</h3>
+                <p className="mt-2 text-sm leading-6 text-ink-2">
                   Receiving notes sit with operations. The invoice arrives at finance. Reconciling them means comparing three records that
                   were never designed to meet.
                 </p>
               </div>
               <div className="sm:col-span-2">
                 <div className="border-t border-line pt-6">
-                  <p className="max-w-[62ch] text-sm leading-6 text-ink">
+                  <p className="max-w-[62ch] text-base leading-7 text-ink">
                     Pactora gives both organisations the same record of the order, without giving either one control of the other's account.
                     The buyer keeps purchasing and finance. The supplier keeps its own customers and pricing.
                   </p>
@@ -195,18 +146,18 @@ export function LandingPage() {
         </section>
 
         <section id="how-it-works" className="scroll-mt-24">
-          <div className="mx-auto w-full max-w-[1120px] px-5 py-14 sm:px-8 sm:py-20">
-            <div className="max-w-[640px]">
-              <p className="text-[13px] font-medium text-primary">How it works</p>
-              <h2 className="mt-3 text-[26px] leading-[34px] font-semibold tracking-[-0.025em] text-ink">
-                Three points where the two sides have to agree.
+          <div className="public-rail public-section">
+            <div className="max-w-[42rem]">
+              <p className="public-kicker">How it works</p>
+              <h2 className="public-title mt-4">
+                Three points where both sides agree
               </h2>
-              <p className="mt-2.5 text-sm leading-6 text-ink-2">
+              <p className="mt-3 text-base leading-7 text-ink-2">
                 Each one becomes a versioned record instead of a message in someone's inbox.
               </p>
             </div>
 
-            <ol className="mt-10 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3">
+            <ol className="mt-8 grid divide-y divide-line border-y border-line md:grid-cols-3 md:divide-x md:divide-y-0">
               {[
                 {
                   step: '01',
@@ -230,55 +181,69 @@ export function LandingPage() {
                   result: 'A documented resolution, not a disputed email chain.'
                 }
               ].map((item) => (
-                <li key={item.step} className="bg-surface p-6">
-                  <p className="font-mono text-[12px] font-medium text-primary">{item.step}</p>
-                  <h3 className="mt-3 text-[15px] leading-6 font-semibold text-ink">{item.title}</h3>
-                  <dl className="mt-4 space-y-3 text-[13px] leading-5">
+                <li key={item.step} className="flex min-w-0 flex-col py-5 md:px-6 md:py-6 md:first:pl-0 lg:px-8">
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-mono text-xs font-medium text-primary" aria-hidden="true">{item.step}</span>
+                    <h3 className="text-xl leading-7 font-semibold tracking-tight text-ink">{item.title}</h3>
+                  </div>
+                  <dl className="mt-4 flex-1 space-y-3 text-sm leading-6">
                     <div>
-                      <dt className="font-medium text-ink-2">Buyer</dt>
-                      <dd className="mt-0.5 text-ink-2">{item.buyer}</dd>
+                      <dt className="font-medium text-ink">Buyer</dt>
+                      <dd className="text-ink-2">{item.buyer}</dd>
                     </div>
                     <div>
-                      <dt className="font-medium text-ink-2">Supplier</dt>
-                      <dd className="mt-0.5 text-ink-2">{item.supplier}</dd>
+                      <dt className="font-medium text-ink">Supplier</dt>
+                      <dd className="text-ink-2">{item.supplier}</dd>
                     </div>
                   </dl>
-                  <p className="mt-4 border-t border-line pt-3 text-[12.5px] leading-5 text-ink">{item.result}</p>
+                  <p className="mt-4 flex gap-2 border-t border-line pt-3 text-[13px] leading-5 text-ink">
+                    <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                    {item.result}
+                  </p>
                 </li>
               ))}
             </ol>
 
-            <div className="mt-6 flex flex-col gap-3 rounded-lg border border-line bg-surface-2/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[13px] leading-5 text-ink-2">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6">
+              <p className="text-sm leading-6 text-ink-2">
                 A supplier can join for a single order without moving its whole business onto Pactora.
               </p>
-              <Link to="/demo#walkthrough" className="inline-flex min-h-11 items-center text-[13px] font-medium text-primary underline hover:text-primary-strong">
+              <Link to="/demo#walkthrough" className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-strong">
                 Follow the example order
+                <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
         </section>
 
-        <section id="verification" className="scroll-mt-24 border-y border-line bg-surface">
-          <div className="mx-auto w-full max-w-[1120px] px-5 py-14 sm:px-8 sm:py-20">
-            <div className="grid gap-10 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-16">
-              <div>
-                <p className="text-[13px] font-medium text-primary">Verification</p>
-                <h2 className="mt-3 text-[26px] leading-[34px] font-semibold tracking-[-0.025em] text-ink">
-                  Proof of the record. Not a promise about the goods.
-                </h2>
-                <p className="mt-3 text-sm leading-6 text-ink-2">
-                  Pactora can show who approved what, and that the approved version has not changed since. It cannot certify that a
-                  delivery physically happened.
-                </p>
-                <div className="mt-6 flex items-start gap-3 rounded-md border border-line bg-canvas px-4 py-3.5">
-                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ink-2" aria-hidden="true" />
-                  <p className="text-[12.5px] leading-5 text-ink-2">
-                    Pactora never holds customer wallet keys. Signing stays with the people and wallets your organisation authorises.
-                  </p>
-                </div>
+        <section id="verification" className="public-proof scroll-mt-24">
+          <div className="public-rail public-section grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] lg:gap-16">
+            <div>
+              <p className="public-kicker text-docket-muted">Verification</p>
+              <h2 className="public-title mt-4">Proof of the record, not the goods</h2>
+              <p className="mt-4 text-base leading-7 text-docket-muted">
+                See who approved which version and when. Pactora cannot certify that a delivery physically happened.
+              </p>
+              <div className="mt-6 max-w-[30rem] border-t border-docket-line pt-4">
+                <p className="text-sm font-medium">From a separate Onyx browser QA run</p>
+                <dl className="mt-3 grid grid-cols-2 gap-3 text-[13px] text-docket-muted">
+                  <div>
+                    <dt>Confirmed order actions</dt>
+                    <dd className="mt-1 text-xl font-semibold text-docket-ink tabular">{verifiedActionCount}</dd>
+                  </div>
+                  <div>
+                    <dt>Closure block</dt>
+                    <dd className="mt-1 text-xl font-semibold text-docket-ink tabular">{closureHeight}</dd>
+                  </div>
+                </dl>
+                <Link to="/demo#onyx-proof" className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium underline underline-offset-4 hover:text-white">
+                  Inspect the Onyx evidence
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
               </div>
-              <ul className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2">
+            </div>
+            <div className="min-w-0">
+              <ul className="divide-y divide-docket-line border-y border-docket-line">
                 {[
                   {
                     title: 'Who acted',
@@ -297,67 +262,62 @@ export function LandingPage() {
                     body: 'A recorded commitment is not an accounting opinion, a payment or evidence that goods arrived. Those remain business and legal questions.'
                   }
                 ].map((item) => (
-                  <li key={item.title} className="bg-surface p-5">
-                    <h3 className="flex items-center gap-2 text-[13px] font-semibold text-ink">
-                      <Check className="size-3.5 text-success" aria-hidden="true" />
-                      {item.title}
-                    </h3>
-                    <p className="mt-2 text-[13px] leading-[21px] text-ink-2">{item.body}</p>
+                  <li key={item.title} className="grid gap-1 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
+                    <h3 className="text-sm leading-6 font-semibold">{item.title}</h3>
+                    <p className="text-sm leading-6 text-docket-muted">{item.body}</p>
                   </li>
                 ))}
               </ul>
+              <p className="mt-5 flex items-start gap-3 text-sm leading-6 text-docket-muted">
+                <ShieldCheck className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+                Pactora never holds customer wallet keys. Signing stays with the people and wallets your organisation authorises.
+              </p>
             </div>
           </div>
         </section>
 
-        <section className="mx-auto w-full max-w-[1120px] px-5 py-14 sm:px-8 sm:py-20">
-          <div className="grid gap-6 lg:grid-cols-2">
-            <article className="rounded-lg border border-line bg-surface p-6 sm:p-7">
-              <Badge tone="neutral" dot={false}>
-                For buyers
-              </Badge>
-              <h2 className="mt-4 text-xl leading-7 font-semibold tracking-[-0.015em] text-ink">A work queue instead of a chase list.</h2>
-              <ul className="mt-4 space-y-2.5 text-[13px] leading-5 text-ink-2">
-                {[
-                  'See which orders need your approval, which receipt needs acknowledging and which invoice has an open mismatch.',
-                  'Keep purchasing, receiving and finance on the same accepted version.',
-                  'Give an auditor read-only access to one order without adding them to the organisation.'
-                ].map((line) => (
-                  <li key={line} className="flex gap-2.5">
-                    <Check className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </article>
-            <article className="rounded-lg border border-line bg-surface p-6 sm:p-7">
-              <Badge tone="neutral" dot={false}>
-                For suppliers
-              </Badge>
-              <h2 className="mt-4 text-xl leading-7 font-semibold tracking-[-0.015em] text-ink">The order, as the buyer actually placed it.</h2>
-              <ul className="mt-4 space-y-2.5 text-[13px] leading-5 text-ink-2">
-                {[
-                  'Accept or amend clear terms, with the revision visible to both sides.',
-                  'See what was accepted on delivery before an invoice is questioned.',
-                  'Respond to a named line-item issue with the evidence attached to that response.'
-                ].map((line) => (
-                  <li key={line} className="flex gap-2.5">
-                    <Check className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          </div>
+        <section className="public-rail public-section grid gap-8 md:grid-cols-2 lg:gap-16" aria-label="Buyer and supplier workspaces">
+          <article className="border-t border-line pt-5">
+            <p className="public-kicker">For buyers</p>
+            <h2 className="public-title mt-4 max-w-[21ch]">A work queue instead of a chase list</h2>
+            <ul className="mt-5 max-w-[49ch] space-y-3 text-sm leading-6 text-ink-2">
+              {[
+                'See which orders need your approval, which receipt needs acknowledging and which invoice has an open mismatch.',
+                'Keep purchasing, receiving and finance on the same accepted version.',
+                'Give an auditor read-only access to one order without adding them to the organisation.'
+              ].map((line) => (
+                <li key={line} className="flex gap-2.5">
+                  <Check className="mt-1 size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
+          <article className="border-t border-line pt-5">
+            <p className="public-kicker">For suppliers</p>
+            <h2 className="public-title mt-4 max-w-[21ch]">The order as the buyer actually placed it</h2>
+            <ul className="mt-5 max-w-[49ch] space-y-3 text-sm leading-6 text-ink-2">
+              {[
+                'Accept or amend clear terms, with the revision visible to both sides.',
+                'See what was accepted on delivery before an invoice is questioned.',
+                'Respond to a named line-item issue with the evidence attached to that response.'
+              ].map((line) => (
+                <li key={line} className="flex gap-2.5">
+                  <Check className="mt-1 size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
         </section>
 
-        <section id="faq" className="scroll-mt-24 border-t border-line bg-surface">
-          <div className="mx-auto w-full max-w-[1120px] px-5 py-14 sm:px-8 sm:py-20">
-            <div className="grid gap-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16">
+        <section id="faq" className="scroll-mt-24 border-y border-line bg-canvas">
+          <div className="public-rail public-section">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] lg:gap-16">
               <div>
-                <h2 className="text-[26px] leading-[34px] font-semibold tracking-[-0.025em] text-ink">Questions buyers ask first.</h2>
-                <p className="mt-2.5 text-sm leading-6 text-ink-2">
-                  If something here is unclear, it should be fixed in the product rather than explained in a call.
+                <h2 className="public-title max-w-[16ch]">Questions buyers ask first</h2>
+                <p className="mt-3 max-w-[38ch] text-sm leading-6 text-ink-2">
+                  What stays private, who can sign, and what happens when the two sides disagree.
                 </p>
               </div>
               <div className="divide-y divide-line border-y border-line">
@@ -388,11 +348,11 @@ export function LandingPage() {
                   }
                 ].map((item) => (
                   <details key={item.q} className="group">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[14px] leading-6 font-medium text-ink [&::-webkit-details-marker]:hidden">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-4 text-base leading-6 font-medium text-ink hover:text-primary-strong [&::-webkit-details-marker]:hidden">
                       {item.q}
                       <ChevronDown className="size-4 shrink-0 text-ink-3 transition-transform group-open:rotate-180" aria-hidden="true" />
                     </summary>
-                    <p className="max-w-[68ch] pb-5 text-[13px] leading-6 text-ink-2">{item.a}</p>
+                    <p className="max-w-[68ch] pb-5 text-sm leading-6 text-ink-2">{item.a}</p>
                   </details>
                 ))}
               </div>
@@ -400,27 +360,21 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="border-t border-line bg-canvas">
-          <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-5 py-12 sm:flex-row sm:items-end sm:justify-between sm:px-8 sm:py-14">
+        <section className="bg-surface">
+          <div className="public-rail public-section flex flex-wrap items-end justify-between gap-6">
             <div>
-              <h2 className="text-[24px] leading-[32px] font-semibold tracking-[-0.025em] text-ink">Start with one order.</h2>
-              <p className="mt-2 max-w-[52ch] text-sm leading-6 text-ink-2">
+              <h2 className="public-title">Start with one order</h2>
+              <p className="mt-3 max-w-[57ch] text-base leading-7 text-ink-2">
                 Create an account, set up the buying organisation, then invite the supplier to that order. No wallet is needed to
                 look around; signing needs Adena on Onyx testnet and a little GNOT for fees.
               </p>
             </div>
-            <div className="flex flex-col gap-2.5 sm:flex-row">
-              <Link
-                to="/sign-up"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary-strong"
-              >
+            <div className="flex flex-wrap gap-3">
+              <Link to="/sign-up" className={buttonClass('primary', 'lg')}>
                 Create an account
-                <ArrowRight className="size-4" aria-hidden="true" />
+                <ArrowRight className="public-arrow size-4" aria-hidden="true" />
               </Link>
-              <Link
-                to="/sign-in"
-                className="inline-flex h-11 items-center justify-center rounded-md border border-line bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
-              >
+              <Link to="/sign-in" className={buttonClass('secondary', 'lg')}>
                 Sign in
               </Link>
             </div>
@@ -428,26 +382,26 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 px-5 py-8 text-[12.5px] leading-5 text-ink-3 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+      <footer className="border-t border-line bg-canvas">
+        <div className="public-rail flex flex-wrap items-center justify-between gap-4 py-6 text-[13px] leading-5 text-ink-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <BrandLogo small />
             <span>The purchase record both sides can check.</span>
           </div>
-          <div className="-my-2 flex flex-wrap items-center gap-x-4 gap-y-0">
-            <a href="#product" className="inline-flex items-center py-2 hover:text-ink-2">
+          <div className="-mx-3 flex flex-wrap items-center">
+            <a href="#product" className="public-nav-link">
               Product
             </a>
-            <a href="#verification" className="inline-flex items-center py-2 hover:text-ink-2">
+            <a href="#verification" className="public-nav-link">
               Verification
             </a>
-            <a href="#faq" className="inline-flex items-center py-2 hover:text-ink-2">
+            <a href="#faq" className="public-nav-link">
               FAQ
             </a>
-            <Link to="/demo" className="inline-flex items-center py-2 hover:text-ink-2">
+            <Link to="/demo" className="public-nav-link">
               Demo
             </Link>
-            <Link to="/sign-in" className="inline-flex items-center py-2 hover:text-ink-2">
+            <Link to="/sign-in" className="public-nav-link">
               Sign in
             </Link>
           </div>
@@ -457,65 +411,72 @@ export function LandingPage() {
   );
 }
 
+function SectionLinks({ onSelect }: { onSelect?: () => void }) {
+  return nav.map(({ href, label }) => href.startsWith('/') ? (
+    <Link key={href} to={href} onClick={onSelect} className="public-nav-link">{label}</Link>
+  ) : (
+    <a key={href} href={href} onClick={onSelect} className="public-nav-link">{label}</a>
+  ));
+}
+
 function RecordSpecimen() {
-  const rows = [
-    { label: 'Terms', value: 'Both sides agreed to £306.00', meta: 'Revision 2 · cartons and packing tape', tone: 'success' as const },
-    { label: 'Delivery', value: 'Supplier acknowledged receipt', meta: '100 cartons and 40 rolls accepted', tone: 'success' as const },
-    { label: 'Invoice', value: '£4.00 price difference', meta: 'Packing tape was billed above the agreed unit price', tone: 'warning' as const },
-    { label: 'Resolution', value: 'Credit agreed; order closed', meta: 'Invoice corrected; both sides signed closure', tone: 'success' as const }
-  ];
-
   return (
-    <div className="mt-10 lg:mt-0">
-      <div className="overflow-hidden rounded-xl border border-line bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
-          <div>
-            <p className="text-[13px] font-semibold text-ink">Purchase record</p>
-            <span className="font-mono text-[12px] text-ink-2">PO-2026-0142</span>
+    <figure className="min-w-0">
+      <div className="record-docket">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3.5 sm:py-4">
+          <p className="flex items-center gap-2 text-[13px] font-medium">
+            <FileText className="size-4" aria-hidden="true" />
+            Sample purchase record
+          </p>
+          <span className="font-mono text-xs text-docket-muted">PO-2026-0142</span>
+        </div>
+
+        <div className="record-sheet">
+          <div className="record-inset py-4 sm:py-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <p className="text-xl font-semibold tracking-tight">Invoice check</p>
+              <span className="font-mono text-xs text-ink-3">INV-2041</span>
+            </div>
+            <p className="mt-1 text-[13px] leading-5 text-ink-2">Northline Components and Kestrel Packaging</p>
           </div>
-          <Badge tone="neutral" dot={false}>Sample record</Badge>
-        </div>
 
-        <div className="px-5 py-4">
-          <ol>
-            {rows.map((row, index) => (
-              <li key={row.label} className="relative flex gap-3.5 pb-5 last:pb-0">
-                {index < rows.length - 1 ? (
-                  <span className="absolute top-5 bottom-0 left-[7px] w-px bg-line" aria-hidden="true" />
-                ) : null}
-                <span className="relative mt-1 flex size-3.5 shrink-0 items-center justify-center rounded-full border border-line bg-surface">
-                  <span
-                    className={cn(
-                      'size-1.5 rounded-full',
-                      row.tone === 'success' ? 'bg-success' : row.tone === 'warning' ? 'bg-warning' : 'bg-info'
-                    )}
-                    aria-hidden="true"
-                  />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <p className="text-[12.5px] font-medium text-ink">
-                      <span className="block text-xs text-ink-2">{row.label}</span> {row.value}
-                    </p>
-                  </div>
-                  <p className="mt-0.5 text-[12px] leading-5 text-ink-3">{row.meta}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
+          <dl className="record-inset record-rule grid grid-cols-2 divide-x divide-line bg-canvas/65">
+            <div className="py-4 pr-3 sm:py-5">
+              <dt className="text-[13px] text-ink-2">Agreed total</dt>
+              <dd className="record-total mt-1 tabular">£306.00</dd>
+            </div>
+            <div className="py-4 pl-4 sm:py-5 sm:pl-6">
+              <dt className="text-[13px] text-ink-2">Invoiced total</dt>
+              <dd className="record-total mt-1 tabular">£310.00</dd>
+            </div>
+          </dl>
+          <div className="record-inset grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-y border-warning/20 bg-warning-soft py-3 text-warning">
+            <p className="text-sm font-semibold">Price difference</p>
+            <p className="text-xl font-semibold tabular">£4.00</p>
+            <p className="col-span-2 mt-1 text-[13px] leading-5">Packing tape: £1.25 billed vs £1.15 agreed per roll</p>
+          </div>
 
-        <div className="border-t border-line bg-canvas/60 px-5 py-3.5">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-2">
+          <dl className="record-inset grid gap-x-4 gap-y-3 py-4 text-[13px] leading-5 min-[375px]:grid-cols-2 sm:py-5">
+            <div>
+              <dt className="text-ink-3">Delivery acknowledged</dt>
+              <dd className="mt-1 font-medium">100 cartons, 40 rolls accepted</dd>
+            </div>
+            <div>
+              <dt className="text-ink-3">Resolution</dt>
+              <dd className="mt-1 font-medium">£4.00 credit agreed</dd>
+            </div>
+          </dl>
+
+          <div className="record-inset flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-md border-t border-dashed border-line bg-canvas/65 py-3 text-xs text-ink-2">
             <span className="font-medium text-ink">Closure signers</span>
-            <span className="inline-flex items-center gap-1"><Check className="size-3 text-success" aria-hidden="true" /> Buyer</span>
-            <span className="inline-flex items-center gap-1"><Check className="size-3 text-success" aria-hidden="true" /> Supplier</span>
+            <span className="inline-flex items-center gap-1"><Check className="size-3.5 text-success" aria-hidden="true" /> Buyer</span>
+            <span className="inline-flex items-center gap-1"><Check className="size-3.5 text-success" aria-hidden="true" /> Supplier</span>
           </div>
         </div>
       </div>
-      <p className="mt-3 text-[12px] leading-5 text-ink-3">
-        Fictional example. The verified Onyx transactions are shown separately in the demo.
-      </p>
-    </div>
+      <figcaption className="mt-3 text-xs leading-5 text-ink-3">
+        Fictional example. The verified Onyx transactions are shown separately.
+      </figcaption>
+    </figure>
   );
 }

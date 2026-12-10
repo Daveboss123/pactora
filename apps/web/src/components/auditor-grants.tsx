@@ -50,7 +50,7 @@ export function AuditorGrants({ orderId, orgId }: { orderId: string; orgId: stri
                 <Button variant="danger" loading={busy === grant.user_id} onClick={() => void revoke(grant.user_id)}>Confirm revoke</Button>
                 <Button variant="ghost" disabled={Boolean(busy)} onClick={() => { setConfirming(null); setError(''); }}>Cancel</Button>
               </div>
-            ) : <Button variant="secondary" disabled={Boolean(busy)} onClick={() => { setConfirming(grant.user_id); setError(''); }} aria-label={`Revoke auditor ${shortId(grant.user_id)}`}>Revoke access</Button>}
+            ) : <Button variant="secondary" disabled={Boolean(busy)} onClick={() => { setConfirming(grant.user_id); setError(''); }} aria-label={`Revoke access for auditor ${shortId(grant.user_id)}`}>Revoke access</Button>}
           </li>
         ))}
       </ul>

@@ -8,7 +8,7 @@ import type { OrderSummary, WorkItem } from '@/lib/types';
 import { canCreateOrder, useWorkspace } from '@/components/app-shell';
 import { ErrorPanel, LoadingTable, Notice, PageHeader, useDocumentTitle } from '@/components/states';
 import { AgreementBadge, modeLabels } from '@/components/status';
-import { Badge, Card, CardHeader, TableShell, Td, Th, Tr } from '@/components/ui';
+import { Badge, Card, CardHeader, TableShell, Td, Th, Tr, buttonClass } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
 function reasonsFor(item: WorkItem) {
@@ -84,7 +84,7 @@ export function DashboardPage() {
           canCreateOrder(org) ? (
             <Link
               to="/app/orders/new"
-              className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-strong sm:h-9"
+              className={buttonClass('primary')}
             >
               <Plus className="size-4" aria-hidden="true" />
               New purchase order
@@ -113,30 +113,39 @@ export function DashboardPage() {
         </Notice>
       ) : null}
 
-      <section aria-label="Work summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { label: 'Needs your signature', value: signatureCount, hint: 'Prepared and waiting for your wallet' },
-          { label: 'Decisions to make', value: decisionCount, hint: 'Orders, amendments or closures' },
-          { label: 'Receipts to acknowledge', value: receipts, hint: 'Recorded deliveries' },
-          { label: 'Open issues', value: issues, hint: 'Discrepancies under review' }
-        ].map((tile) => (
-          <div key={tile.label} className="rounded-lg border border-line bg-surface px-4 py-3.5">
-            <p className="text-[12.5px] leading-4 font-medium text-ink-2">{tile.label}</p>
-            <p className="mt-1.5 text-[26px] leading-8 font-semibold tracking-[-0.02em] text-ink tabular">{tile.value}</p>
-            <p className="mt-0.5 hidden text-[11.5px] leading-4 text-ink-3 sm:block">{tile.hint}</p>
-          </div>
-        ))}
+      <section aria-labelledby="work-summary" className="rounded-lg border border-line bg-surface">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
+          <h2 id="work-summary" className="text-base font-semibold">Work summary</h2>
+          {queue.isPending ? <p className="text-xs text-ink-3" role="status">Loading counts…</p> : null}
+          {queue.isError ? <p className="text-xs text-ink-3">Counts unavailable</p> : null}
+        </div>
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-b-lg border-t border-line bg-line xl:grid-cols-4">
+          {[
+            { label: 'Needs your signature', value: signatureCount, hint: 'Prepared and waiting for your wallet' },
+            { label: 'Decisions to make', value: decisionCount, hint: 'Orders, amendments or closures' },
+            { label: 'Receipts to acknowledge', value: receipts, hint: 'Recorded deliveries' },
+            { label: 'Open issues', value: issues, hint: 'Discrepancies under review' }
+          ].map((tile) => (
+            <div key={tile.label} className="flex min-w-0 flex-col justify-between bg-surface px-4 py-4 sm:px-5">
+              <dt className="text-[13px] leading-5 font-medium text-ink-2">{tile.label}</dt>
+              <dd>
+                <p className="mt-2 text-3xl leading-none font-semibold tracking-tight text-ink tabular">{queue.isSuccess ? tile.value : '—'}</p>
+                <p className="mt-2 hidden text-xs leading-4 text-ink-3 sm:block">{tile.hint}</p>
+              </dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <section>
-        <div className="mb-3 flex items-end justify-between gap-4">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <div>
-            <h2 className="text-[15px] leading-6 font-semibold text-ink">Work queue</h2>
-            <p className="mt-0.5 text-[13px] leading-5 text-ink-2">Orders that are open or waiting on a decision.</p>
+            <h2 className="text-xl leading-7 font-semibold tracking-tight text-ink">Work queue</h2>
+            <p className="mt-1 text-[13px] leading-5 text-ink-2">Orders that are open or waiting on a decision.</p>
           </div>
           <Link
             to="/app/orders"
-            className="-my-2 flex shrink-0 items-center gap-1 rounded-md py-2 text-[13px] font-medium whitespace-nowrap text-primary hover:text-primary-strong"
+            className="flex min-h-11 shrink-0 items-center gap-2 rounded-md text-sm font-medium text-primary hover:text-primary-strong hover:underline"
           >
             All orders
             <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -148,8 +157,8 @@ export function DashboardPage() {
         ) : queue.isError ? (
           <ErrorPanel error={queue.error} onRetry={() => void queue.refetch()} />
         ) : items.length === 0 ? (
-          <div className="rounded-lg border border-line bg-surface px-6 py-10">
-            <div className="flex size-10 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-2" aria-hidden="true">
+          <div className="rounded-lg border border-line bg-surface px-5 py-8 sm:px-6">
+            <div className="flex size-10 items-center justify-center rounded-lg border border-line bg-canvas text-primary-strong" aria-hidden="true">
               <FileText className="size-5" />
             </div>
             <h3 className="mt-4 text-[15px] font-semibold text-ink">Nothing needs you right now</h3>
@@ -160,18 +169,12 @@ export function DashboardPage() {
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               {canCreateOrder(org) ? (
-                <Link
-                  to="/app/orders/new"
-                  className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium text-white hover:bg-primary-strong sm:h-9"
-                >
+                <Link to="/app/orders/new" className={buttonClass('secondary')}>
                   <Plus className="size-4" aria-hidden="true" />
                   New purchase order
                 </Link>
               ) : (
-                <Link
-                  to="/app/orders"
-                  className="inline-flex h-11 items-center rounded-md border border-line bg-surface px-3.5 text-sm font-medium text-ink hover:bg-surface-2 sm:h-9"
-                >
+                <Link to="/app/orders" className={buttonClass('secondary')}>
                   View purchase orders
                 </Link>
               )}
@@ -184,7 +187,7 @@ export function DashboardPage() {
                 <li key={item.id}>
                   <Link
                     to={`/app/orders/${item.id}`}
-                    className="grid gap-2.5 px-4 py-3.5 transition-colors hover:bg-canvas/80 sm:grid-cols-[304px_minmax(0,1fr)_150px_16px] sm:items-center sm:gap-4"
+                    className="grid gap-3 px-4 py-4 transition-colors hover:bg-canvas focus-visible:-outline-offset-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto_16px] md:items-center md:gap-4 sm:px-5"
                   >
                     <div className="min-w-0">
                       <p title={item.public_reference} className="truncate font-mono text-[12.5px] font-medium text-ink">{displayOrderReference(item.public_reference)}</p>
@@ -201,10 +204,10 @@ export function DashboardPage() {
                         <span className="text-[12.5px] text-ink-3">No action needed</span>
                       ) : null}
                     </div>
-                    <p className="text-[12px] text-ink-3 sm:text-right">
+                    <p className="text-xs text-ink-3 md:text-right">
                       Updated <span className="text-ink-2">{relativeTime(item.updated_at)}</span>
                     </p>
-                    <ArrowRight className="hidden size-4 text-ink-3 sm:block" aria-hidden="true" />
+                    <ArrowRight className="hidden size-4 text-ink-3 md:block" aria-hidden="true" />
                   </Link>
                 </li>
               ))}

@@ -197,9 +197,9 @@ export function WorkspaceLayout() {
             onSignOut={onSignOut}
           />
         ) : null}
-        <div className={cn('flex min-h-screen flex-col transition-[padding] duration-150', compact ? 'lg:pl-[76px]' : 'lg:pl-[248px]')}>
+        <div className={cn('flex min-h-screen flex-col', compact ? 'lg:pl-[76px]' : 'lg:pl-[248px]')}>
           <TopBar org={org} onOpenDrawer={() => setDrawerOpen(true)} />
-          <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] flex-1 scroll-mt-16 px-4 py-6 sm:px-6 lg:px-8 lg:py-9">
             <Outlet />
           </main>
         </div>
@@ -243,21 +243,23 @@ function OrgSwitcher({
   return (
     <Popover
       ariaLabel="Switch organisation"
+      triggerLabel={`${initials(org.profile.name)} ${org.profile.name} ${roleLabels[org.role]} ${modeLabels[org.mode]} Switch organisation`}
       width={264}
       label={
         <span
           className={cn(
-            'group flex items-center rounded-md text-left transition-colors hover:bg-surface-2',
-            compact ? 'size-10 justify-center' : 'w-full gap-2.5 px-2 py-2'
+            'flex items-center rounded-md border border-line bg-canvas text-left transition-colors hover:border-control hover:bg-surface-2',
+            compact ? 'size-11 justify-center' : 'w-full gap-2.5 p-2'
           )}
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-[12px] font-semibold text-ink-2">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary-soft text-xs font-semibold text-primary-strong">
             {initials(org.profile.name)}
           </span>
           {!compact ? (
             <>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] leading-4 font-medium text-ink">{org.profile.name}</span>
+                {' '}
+                <span className="block truncate text-[13px] leading-4 font-medium text-ink">{org.profile.name}</span>{' '}
                 <span className="mt-0.5 block truncate text-[11.5px] leading-4 text-ink-2">
                   {roleLabels[org.role]} · {modeLabels[org.mode]}
                 </span>
@@ -288,6 +290,7 @@ function AccountMenu({ me, org, onSignOut, compact }: { me: Me; org: Organizatio
   return (
     <Popover
       ariaLabel="Account menu"
+      triggerLabel={`${initials(me.name)} ${me.name} ${me.email} Account menu`}
       width={248}
       align="start"
       label={
@@ -303,7 +306,8 @@ function AccountMenu({ me, org, onSignOut, compact }: { me: Me; org: Organizatio
           {!compact ? (
             <>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] leading-4 font-medium text-ink">{me.name}</span>
+                {' '}
+                <span className="block truncate text-[13px] leading-4 font-medium text-ink">{me.name}</span>{' '}
                 <span className="mt-0.5 block truncate text-[11.5px] leading-4 text-ink-2">{me.email}</span>
               </span>
               <ChevronDown className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
@@ -386,16 +390,16 @@ function NavItem({ item, badge = 0, onNavigate }: { item: (typeof navItems)[numb
       aria-label={badge > 0 ? `${item.label}, ${badge} unread` : undefined}
       className={({ isActive }) =>
         cn(
-          'relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13px] leading-5 transition-colors',
-          isActive ? 'bg-surface-2 font-medium text-ink' : 'text-ink-2 hover:bg-surface-2/70 hover:text-ink'
+          'relative flex min-h-11 items-center gap-2.5 rounded-md px-2.5 text-[13px] leading-5 transition-colors lg:min-h-9',
+          isActive ? 'bg-primary-soft font-semibold text-primary-strong' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'
         )
       }
     >
       {({ isActive }) => (
         <>
           {isActive ? <span className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-primary" aria-hidden="true" /> : null}
-          <Icon className={cn('size-4 shrink-0', isActive ? 'text-ink-2' : 'text-ink-3')} aria-hidden="true" />
-          <span className="truncate">{item.label}</span>
+          <Icon className={cn('size-4 shrink-0', !isActive && 'text-ink-3')} aria-hidden="true" />
+          <span className="truncate">{item.label}</span>{' '}
           {badge > 0 ? (
             <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10.5px] leading-4 font-semibold text-white tabular">
               {badge > 99 ? '99+' : badge}
@@ -430,7 +434,7 @@ function SidebarBody({
       <div className={cn('flex h-14 shrink-0 items-center border-b border-line', compact ? 'justify-center px-2' : 'justify-between px-4')}>
         <Wordmark compact={compact} />
       </div>
-      <div className={cn('shrink-0 border-b border-line', compact ? 'flex justify-center py-3' : 'px-2 py-3')}>
+      <div className={cn('shrink-0', compact ? 'flex justify-center pt-4 pb-2' : 'px-3 pt-4 pb-2')}>
         <OrgSwitcher org={org} organizations={organizations} compact={compact} onSwitchOrg={onSwitchOrg} placement="sidebar" />
       </div>
       <div className="scroll-slim min-h-0 flex-1 overflow-y-auto">
@@ -450,7 +454,7 @@ function SidebarBody({
                       className={({ isActive }) =>
                         cn(
                           'relative flex size-10 items-center justify-center rounded-md transition-colors',
-                          isActive ? 'bg-surface-2 text-ink' : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
+                          isActive ? 'bg-primary-soft text-primary-strong' : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
                         )
                       }
                     >
@@ -468,7 +472,7 @@ function SidebarBody({
           <Navigation scoped={Boolean(org.scoped_order_id)} unread={unread} onNavigate={onNavigate} />
         )}
       </div>
-      <div className={cn('shrink-0 border-t border-line', compact ? 'flex justify-center py-3' : 'px-2 py-3')}>
+      <div className={cn('shrink-0 border-t border-line bg-canvas', compact ? 'flex justify-center py-3' : 'px-3 py-3')}>
         <AccountMenu me={me} org={org} onSignOut={onSignOut} compact={compact} />
       </div>
     </div>
@@ -487,7 +491,7 @@ function DesktopSidebar(props: {
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-30 hidden border-r border-line transition-[width] duration-150 lg:block',
+        'fixed inset-y-0 left-0 z-30 hidden border-r border-line lg:block',
         props.compact ? 'w-[76px]' : 'w-[248px]'
       )}
     >
@@ -504,7 +508,7 @@ function DesktopSidebar(props: {
         onClick={props.onToggle}
         aria-label={props.compact ? 'Expand sidebar' : 'Collapse sidebar'}
         title={props.compact ? 'Expand sidebar' : 'Collapse sidebar'}
-        className="absolute top-4 -right-3 flex size-6 items-center justify-center rounded-full border border-line bg-surface text-ink-3 shadow-sm transition-colors hover:text-ink"
+        className="pressable absolute top-3 -right-4 flex size-8 items-center justify-center rounded-full border border-line bg-surface text-ink-3 hover:border-control hover:text-ink"
       >
         {props.compact ? <ChevronsRight className="size-3.5" aria-hidden="true" /> : <ChevronsLeft className="size-3.5" aria-hidden="true" />}
       </button>
@@ -575,7 +579,7 @@ function MobileDrawer({
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-3 right-3 z-10 flex size-9 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2"
+          className="pressable absolute top-1.5 right-2 z-10 flex size-11 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2"
           aria-label="Close navigation"
         >
           <X className="size-4" aria-hidden="true" />
@@ -600,27 +604,27 @@ function MobileDrawer({
 function TopBar({ org, onOpenDrawer }: { org: Organization; onOpenDrawer: () => void }) {
   const registered = chainRegistered(org);
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-surface px-4 lg:h-12 lg:px-8">
-      <Button variant="ghost" size="sm" className="-ml-2 h-10 w-10 px-0 lg:hidden" onClick={onOpenDrawer} aria-label="Open navigation">
-        <Menu className="size-5" aria-hidden="true" />
-      </Button>
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="flex size-6 items-center justify-center rounded-md border border-line bg-surface-2 text-[10.5px] font-semibold text-ink-2 lg:hidden">
-          {initials(org.profile.name)}
+    <header className="sticky top-0 z-20 border-b border-line bg-surface">
+      <div className="mx-auto flex h-14 w-full max-w-[1280px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+        <Button variant="ghost" size="sm" className="-ml-2 size-11 shrink-0 px-0 lg:hidden" onClick={onOpenDrawer} aria-label="Open navigation" aria-haspopup="dialog">
+          <Menu className="size-5" aria-hidden="true" />
+        </Button>
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary-soft text-[11px] font-semibold text-primary-strong lg:hidden" aria-hidden="true">
+            {initials(org.profile.name)}
+          </div>
+          <span className="hidden shrink-0 text-xs text-ink-3 sm:inline">Acting for</span>
+          <span className="truncate text-sm font-semibold text-ink">{org.profile.name}</span>
+          <span className="hidden sm:inline">
+            <Badge tone="neutral" dot={false}>
+              {roleLabels[org.role]}
+            </Badge>
+          </span>
         </div>
-        <span className="hidden text-xs text-ink-3 sm:inline">Acting for</span>
-        <span className="truncate text-[13px] font-medium text-ink">{org.profile.name}</span>
-        <span className="hidden sm:inline">
-          <Badge tone="neutral" dot={false}>
-            {roleLabels[org.role]}
-          </Badge>
-        </span>
-      </div>
-      <div className="ml-auto flex items-center gap-2">
         <Link
           to="/app/settings"
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11.5px] font-medium transition-colors',
+            'ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors',
             registered ? 'text-success hover:bg-success-soft' : 'text-warning hover:bg-warning-soft'
           )}
           title={registered ? 'This organisation has a registered on-chain identity' : 'This organisation is not registered on-chain yet'}

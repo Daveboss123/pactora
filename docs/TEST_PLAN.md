@@ -26,6 +26,8 @@ The 8 December 2026 regression (`node --test dist/tests/**/*.test.js` with a dis
 
 Catch-up regression: `npm run build` and the same disposable-database test command passed **7 tests, 0 skipped**, including the signed local workflow in read-ahead mode. An isolated database test forced a middle block to fail after later heights returned; only the earlier contiguous block was stored, and retry resumed at the failed height. No Onyx signing or cursor reset was performed.
 
+10 December UI pass: `npm run vercel-build` and the final `npm --prefix apps/web run build` passed. `npm test` with a fresh disposable local PostgreSQL database returned **7 passed, 0 failed, 0 skipped**, including the local signed workflow (`LOCAL ONLY`, block 61, 14 verified transitions). An earlier run of the same suite had reported **6 passed, 1 failed** in the notification-retry step: the retry delivery picked an arbitrary pending notification instead of the one that had just failed. The test now moves other pending notifications' due time forward first, so the assertion no longer depends on queue order. No application notification code changed.
+
 ## Browser regression
 
 `scripts/browser-signed.mjs` is a Windows/WSL local test. Build both the API and web app first. Set `PACTORA_PLAYWRIGHT` to a local Playwright module path, `PACTORA_CHROMIUM` to a Chromium executable and `PACTORA_AXE` to the local `axe-core` script. Run `node --env-file=.env scripts/browser-signed.mjs` from the root with a disposable loopback database connection and free ports `3002`, `5180` and `36663`. The test starts the API and preview in isolation, creates a temporary database schema and uses local test wallets. It does not use a configured SMTP provider, Adena or Onyx.
@@ -37,6 +39,10 @@ Catch-up regression: `npm run build` and the same disposable-database test comma
 The full browser suite also passed after the order layout change. It opened the delivery, invoice, issue, activity and document sections as needed, verified previous versions stayed closed until opened by keyboard, and confirmed both closure signatures on local `gnodev`. Focused synthetic browser checks at 390 and 1440 px also covered the closure form's section link, multiple current invoices, a reused check and underlined notification links. These tests did not modify the Onyx QA order.
 
 After the account-context change, the web build and full local signed-browser suite passed again. A focused browser fixture at 390 and 1440 px verified that switching between two memberships kept the signed-in email unchanged, selected the correct owner wallet for the active organisation, and marked that wallet in Settings without page overflow.
+
+10 December UI pass: public Chromium smoke tests and `axe-core` scans passed at widths 320, 390, 768, 844 (landscape), 1024 and 1440 px. They covered keyboard skip, menu and FAQ, visible sample and proof details, buyer/supplier walkthrough navigation and password visibility, with no public API calls. In the Frontend Atlas `motion-audit.mjs` run against the production preview, normal and reduced motion both showed no page overflow, console errors or content stuck hidden at 390 and 1440 px; measured layout shift was at most 0.002.
+
+10 December UI pass, full signed browser run: `scripts/browser-signed.mjs` passed against the rebuilt bundle. It covered the two-wallet local signed workflow, an API restart and `UNKNOWN` before confirmation, draft conflict and reload, notifications, activity filters, keyboard dialog focus, evidence preview and exact-byte download, supplier search, auditor revoke, and the 390/1440 px accessibility and overflow scans. The scans used `axe-core` 4.14.1, whose `label-content-name-mismatch` check requires visible text to be part of an explicit accessible name; the organisation switcher, account menu, unread notification badge and auditor revoke button were corrected. This is local `gnodev` QA, not Onyx or hosted evidence.
 
 ## Onyx acceptance
 

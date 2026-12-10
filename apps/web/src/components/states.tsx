@@ -27,8 +27,8 @@ export function PageHeader({
     <header className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {meta ? <div className="mb-2 flex flex-wrap items-center gap-2">{meta}</div> : null}
-        <h1 className="text-2xl leading-[30px] font-semibold tracking-[-0.015em] text-ink">{title}</h1>
-        {description ? <p className="mt-1.5 max-w-2xl text-sm leading-6 text-ink-2">{description}</p> : null}
+        <h1 className="text-[clamp(1.625rem,3vw,2.125rem)] leading-tight font-semibold tracking-[-0.03em] wrap-anywhere text-ink">{title}</h1>
+        {description ? <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-2">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
