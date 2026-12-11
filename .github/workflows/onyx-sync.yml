@@ -1,16 +1,11 @@
 name: Onyx catch-up
 
-# Vercel Hobby runs crons at most once a day and caps a function at 60s. This
-# calls the guarded endpoint so the hosted cursor stays near the Onyx tip
-# between real user actions. The endpoint is a no-op when caught up.
-#
-# GitHub's scheduler does not honour a */5 cadence in practice: it woke this job
-# roughly twice a day, so treat this workflow as a safety net and give the
-# endpoint a real 5-minute caller (see docs/DEPLOYMENT.md). Each run prints the
-# response body so a 503 explains itself instead of failing with a bare 500.
+# Recovery caller, not the schedule. GitHub's scheduler ignored the */5 warm-up
+# and ran this workflow about twice a day, so the five-minute calls now come from
+# an external scheduler (cron-job.org; see docs/DEPLOYMENT.md). Run this by hand
+# when that caller is unavailable. Each attempt prints the response body, so a
+# 503 explains itself instead of failing as a bare 500.
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 concurrency:

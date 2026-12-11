@@ -90,11 +90,13 @@ export async function buildApp(deps: {config: Config; db: Db; pool: Pool; mail?:
       return {status:'ok',sync:status ?? null};
     } catch (error) {
       // A chain or database blip is reported as an explicit failure instead of an
-      // opaque 500 so the scheduled caller can log what happened. The error type is
-      // safe; messages may contain the RPC URL and stay in server logs only.
-      const type=(error as Error).name || 'Error';
-      r.log.error({event:'catch_up_failed',type});
-      return reply.code(503).send({status:'sync_failed',error:{code:'SYNC_UNAVAILABLE',type},sync:null});
+      // opaque 500 so the scheduled caller can log what happened. URLs are redacted
+      // because messages can carry the RPC endpoint; no credential is ever included.
+      const cause=error as Error;
+      const type=cause.name || 'Error';
+      const detail=String(cause.message ?? '').replace(/https?:\/\/\S+/g,'[rpc]').replace(/\s+/g,' ').slice(0,180);
+      r.log.error({event:'catch_up_failed',type,detail});
+      return reply.code(503).send({status:'sync_failed',error:{code:'SYNC_UNAVAILABLE',type,detail},sync:null});
     }
   }});
   const refresh = async () => { if (deps.refresh) await deps.refresh(); };

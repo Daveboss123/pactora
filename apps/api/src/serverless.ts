@@ -59,20 +59,25 @@ async function boot(): Promise<Runtime> {
       const started = Date.now();
       try {
         const deadline = started + 25_000;
-        const first = async (limit: number) => {
-          try { return await run(limit, false); }
-          catch (error) {
-            // Do not double a slow attempt into the function cap; the scheduled
-            // caller retries the whole call when this one reports failure.
-            if (Date.now() - started > 20_000) throw error;
-            console.warn('Pactora catch-up retrying after a failed batch', {type: (error as Error).name});
-            await new Promise(resolve => setTimeout(resolve, 1_500));
-            return run(limit, false);
+        // The public RPC drops or rejects individual requests under load. Every
+        // batch retries from the same durable cursor, so a retry re-reads only the
+        // heights that were not committed yet.
+        const attempt = async (limit: number) => {
+          let last: unknown = new Error('catch-up did not run');
+          for (let tries = 0; tries < 3; tries++) {
+            try { return await run(limit, false); }
+            catch (error) {
+              last = error;
+              if (Date.now() - started > 20_000) break;
+              console.warn('Pactora catch-up retrying a failed batch', {type: (error as Error).name, attempt: tries + 1});
+              await new Promise(resolve => setTimeout(resolve, 1_000 * (tries + 1)));
+            }
           }
+          throw last;
         };
-        let status = await first(120);
+        let status = await attempt(120);
         for (let batch = 0; batch < 7 && status.lag > 4 && Date.now() < deadline; batch++) {
-          status = await run(120, false);
+          status = await attempt(120);
         }
         // One notification keeps the guarded call inside the 60-second function cap
         // even when SMTP is slow; the signing-read refresh sends the rest. Skip it

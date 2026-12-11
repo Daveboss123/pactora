@@ -62,7 +62,7 @@ test('PostgreSQL + real local Gno: two businesses sign, reconcile, resolve and r
     assert.equal((await syncBroken.inject({method:'GET',url:'/internal/sync'})).statusCode,404,'no secret is a not-found');
     const syncFailed=await syncBroken.inject({method:'GET',url:'/internal/sync',headers:{authorization:`Bearer ${syncSecret}`}});
     assert.equal(syncFailed.statusCode,503);
-    assert.deepEqual(syncFailed.json(),{status:'sync_failed',error:{code:'SYNC_UNAVAILABLE',type:'TypeError'},sync:null});
+    assert.deepEqual(syncFailed.json(),{status:'sync_failed',error:{code:'SYNC_UNAVAILABLE',type:'TypeError',detail:'rpc unavailable'},sync:null});
     const syncHealthy=await buildApp({...appDeps,config:syncConfig,catchUp:async ()=>({lag:12})});
     t.after(()=>syncHealthy.close());
     const syncOk=await syncHealthy.inject({method:'GET',url:'/internal/sync',headers:{authorization:`Bearer ${syncSecret}`}});
