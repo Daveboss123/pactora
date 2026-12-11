@@ -39,6 +39,37 @@ Raw evidence, including every action, actor, hash and height, is in [onyx-accept
 3. Set `PACTORA_ONYX_DATABASE_URL` to a disposable database, plus `PACTORA_ONYX_DEPLOY_HEIGHT`, `PACTORA_ONYX_DEPLOY_HASH` and `PACTORA_ACCEPT_SYNTHETIC_ONYX=yes`. The script refuses to run without all four.
 4. Run `node scripts/accept-onyx.mjs`. It writes evidence with `flag:'wx'` so an earlier record is never silently overwritten.
 
+## Mainnet deployment (required from 11 December 2026)
+
+The event changed its rules on 11 December 2026: every build must also be published on **Gno.land mainnet** (`gnoland-1`, `https://rpc.gno.land:443`) by the unchanged deadline, 18 December 2026 at 01:00 UTC, using the same key that deployed the Onyx realm. Judges review the mainnet package as the final version. Mainnet paths are permanent and a deploy locks a storage deposit, so the path is fixed before broadcasting.
+
+The package is ready; the deployer is not yet funded.
+
+- GPAS passed for `gno.land/r/g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8/pactora` on Onyx at `2026-12-05T18:24:53Z`; look it up by exact path at <https://gpas.latest.testnets.gno.land/>. GPAS runs the checks on mainnet too, so the same package is eligible there.
+- The mainnet path is `gno.land/r/g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8/pactora`. Its dependency `gno.land/p/nt/avl/v0` exists on mainnet, and Onyx runs mainnet's code and package set, so the realm compiles there unchanged.
+- On `2026-12-11T20:55Z` the deployer `g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8` held **0 ugnot** on `gnoland-1`; `scripts/mainnet.sh simulate-deploy` reports the chain's answer, `account … does not exist`. The first GNOT batch did not reach this address. Mainnet has no faucet, so funds must come from the second batch (by 16 December 2026 at 13:00 UTC for builds that pass GPAS and screening by 16 December at 01:00 UTC) or from a transfer by the owner.
+
+`scripts/mainnet.sh` reuses the dedicated release keyring from `scripts/onyx.sh` and adds a hard guard:
+
+```bash
+bash scripts/mainnet.sh addresses        # deployer, realm path, RPC, chain
+bash scripts/mainnet.sh balance          # ugnot on gnoland-1 and the floor
+bash scripts/mainnet.sh simulate-deploy  # compile and price the addpkg, no broadcast
+PACTORA_MAINNET_CONFIRM=deploy bash scripts/mainnet.sh deploy
+bash scripts/mainnet.sh verify           # vm/qrender of the mainnet realm
+```
+
+Defaults: 300,000,000 gas, a 500,000 ugnot fee, a 4,000,000 ugnot deposit cap and a 5,000,000 ugnot balance floor. The package is about 15 KB, so the deposit is roughly 1.5 GNOT at 100 ugnot per byte, plus gas. Override `MAINNET_GAS`, `MAINNET_FEE`, `MAINNET_MAX_DEPOSIT`, `MAINNET_MIN_BALANCE` or `MAINNET_RPC` only for a deliberate reason.
+
+After a successful deploy, add these two lines at the top of the DoraHacks build details and save before the deadline:
+
+```text
+Mainnet deployment link: https://gno.land/r/g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8/pactora
+Mainnet realm or package path: gno.land/r/g1035qwxaa6eywp5ecyss050e0fyneakph8h48e8/pactora
+```
+
+Do not deploy a different path later: mainnet paths are permanent and the BUIDL records this one. The hosted app stays configured for Onyx because its stored records and transaction proofs are Onyx-specific; the mainnet package is the submitted on-chain artifact, and the BUIDL points at it.
+
 ## Gate 7: installed-wallet browser QA
 
 Reuse the deployed Onyx realm with a separate local QA database and document directory. Set `APP_ORIGIN` to the exact browser origin and proxy `/api` to the local API port. The [browser QA guide](ONYX_BROWSER_QA.md) has the two-wallet walkthrough. This process does not deploy a new realm or overwrite the Gate 5 evidence.

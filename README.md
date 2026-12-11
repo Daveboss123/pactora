@@ -72,7 +72,7 @@ Detailed setup, hosted configuration, mail handling and troubleshooting: [deploy
 - **Harden operations before a pilot.** Alerting, backup and restore drills, rate limits that hold across instances, and a documented rotation procedure ([deferred operations](docs/DEFERRED_AFTER_FRONTEND.md)).
 - **Run a small consented pilot.** One buyer and one supplier, real but low-risk orders, measuring time to agreement and whether reconciliation gets shorter. Fix the workflow before adding integrations.
 - **Then, if the pilot justifies it:** accounting exports, invoice extraction, editable order titles, notification preferences ([roadmap](docs/RELEASE_ROADMAP.md)).
-- **Deliberately later:** payments and escrow, company identity verification, and mainnet. Each needs its own security, product and legal decision — none of them is a small feature.
+- **Deliberately later:** payments and escrow, company identity verification, and running Pactora as a production mainnet service. The competition build publishes the same realm on Gno.land mainnet; using it for real commercial records still needs its own security, product and legal decision.
 
 ## Docs
 
