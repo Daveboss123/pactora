@@ -53,6 +53,22 @@ test('PostgreSQL + real local Gno: two businesses sign, reconcile, resolve and r
     let app = await buildApp(appDeps);
     t.after(()=>app.close());
 
+    // The guarded catch-up endpoint fails closed and reports a chain or database
+    // blip explicitly, so the scheduled caller logs a reason instead of a bare 500.
+    const syncSecret='test-cron-secret';
+    const syncConfig={...c,CRON_SECRET:syncSecret};
+    const syncBroken=await buildApp({...appDeps,config:syncConfig,catchUp:async ()=>{ throw new TypeError('rpc unavailable'); }});
+    t.after(()=>syncBroken.close());
+    assert.equal((await syncBroken.inject({method:'GET',url:'/internal/sync'})).statusCode,404,'no secret is a not-found');
+    const syncFailed=await syncBroken.inject({method:'GET',url:'/internal/sync',headers:{authorization:`Bearer ${syncSecret}`}});
+    assert.equal(syncFailed.statusCode,503);
+    assert.deepEqual(syncFailed.json(),{status:'sync_failed',error:{code:'SYNC_UNAVAILABLE',type:'TypeError'},sync:null});
+    const syncHealthy=await buildApp({...appDeps,config:syncConfig,catchUp:async ()=>({lag:12})});
+    t.after(()=>syncHealthy.close());
+    const syncOk=await syncHealthy.inject({method:'GET',url:'/internal/sync',headers:{authorization:`Bearer ${syncSecret}`}});
+    assert.equal(syncOk.statusCode,200);
+    assert.deepEqual(syncOk.json(),{status:'ok',sync:{lag:12}});
+
     const rpc = new RpcChain(c);
     const args = (a:string[])=>[...prefix,...a];
     const {stdout}=await execute(command,args(['init']),{timeout:30_000});

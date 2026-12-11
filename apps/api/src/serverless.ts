@@ -8,7 +8,7 @@ import type { Chain } from './chain.js';
 import { RpcChain } from './chain.js';
 import { config } from './config.js';
 import type { Config } from './config.js';
-import { migrate, store } from './db.js';
+import { migrate, store, sql } from './db.js';
 import type { Db } from './db.js';
 import { blobStore, cleanupUploads } from './documents.js';
 import type { BlobStore } from './documents.js';
@@ -53,21 +53,40 @@ async function boot(): Promise<Runtime> {
     };
     const catchUp = async () => {
       // Vercel Hobby limits cron to daily and the function to 60s. Drain several
-      // batches per guarded call so an external 5-minute schedule keeps the
-      // cursor within a few blocks of the tip.
-      const deadline = Date.now() + 25_000;
-      let status = await run(40, false);
-      for (let batch = 0; batch < 7 && status.lag > 4 && Date.now() < deadline; batch++) {
-        status = await run(40, false);
+      // batches per guarded call so an external schedule keeps the cursor near the
+      // tip. A public RPC occasionally drops a request; retry the first batch once
+      // before reporting failure, and leave a breadcrumb for diagnosis.
+      const started = Date.now();
+      try {
+        const deadline = started + 25_000;
+        const first = async (limit: number) => {
+          try { return await run(limit, false); }
+          catch (error) {
+            // Do not double a slow attempt into the function cap; the scheduled
+            // caller retries the whole call when this one reports failure.
+            if (Date.now() - started > 20_000) throw error;
+            console.warn('Pactora catch-up retrying after a failed batch', {type: (error as Error).name});
+            await new Promise(resolve => setTimeout(resolve, 1_500));
+            return run(limit, false);
+          }
+        };
+        let status = await first(120);
+        for (let batch = 0; batch < 7 && status.lag > 4 && Date.now() < deadline; batch++) {
+          status = await run(120, false);
+        }
+        // One notification keeps the guarded call inside the 60-second function cap
+        // even when SMTP is slow; the signing-read refresh sends the rest. Skip it
+        // when the drain already used most of the budget.
+        if (c.SMTP_URL && Date.now() - started < 35_000) await deliverNotifications(db,c,mail,1).catch(()=>{});
+        if (Date.now() >= lastCleanup) {
+          lastCleanup = Date.now() + 15 * 60_000;
+          await cleanupUploads(db,blobs).catch(()=>console.warn('Pactora document cleanup failed'));
+        }
+        return status;
+      } catch (error) {
+        await db.execute(sql`update chain_cursors set last_poll_error_at=now() where chain_id=${c.GNO_CHAIN_ID} and realm_path=${c.GNO_REALM_PATH}`).catch(()=>{});
+        throw error;
       }
-      // One notification keeps the guarded call inside the 60-second function cap
-      // even when SMTP is slow; the signing-read refresh sends the rest.
-      if (c.SMTP_URL) await deliverNotifications(db,c,mail,1).catch(()=>{});
-      if (Date.now() >= lastCleanup) {
-        lastCleanup = Date.now() + 15 * 60_000;
-        await cleanupUploads(db,blobs).catch(()=>console.warn('Pactora document cleanup failed'));
-      }
-      return status;
     };
     const app = await buildApp({config:c,db,pool,mail,blobs,logging:true,refresh,catchUp});
     return {app,c,db,pool,mail,blobs,refresh,catchUp};

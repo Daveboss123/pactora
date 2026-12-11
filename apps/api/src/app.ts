@@ -85,8 +85,17 @@ export async function buildApp(deps: {config: Config; db: Db; pool: Pool; mail?:
   app.route({method:['GET','POST'],url:'/internal/sync',handler:async (r,reply)=>{
     const secret=c.CRON_SECRET;
     if (!secret || r.headers.authorization !== `Bearer ${secret}`) return reply.code(404).send({error:{code:'NOT_FOUND',message:'Route not found',requestId:r.id}});
-    const status=await deps.catchUp?.();
-    return {status:'ok',sync:status ?? null};
+    try {
+      const status=await deps.catchUp?.();
+      return {status:'ok',sync:status ?? null};
+    } catch (error) {
+      // A chain or database blip is reported as an explicit failure instead of an
+      // opaque 500 so the scheduled caller can log what happened. The error type is
+      // safe; messages may contain the RPC URL and stay in server logs only.
+      const type=(error as Error).name || 'Error';
+      r.log.error({event:'catch_up_failed',type});
+      return reply.code(503).send({status:'sync_failed',error:{code:'SYNC_UNAVAILABLE',type},sync:null});
+    }
   }});
   const refresh = async () => { if (deps.refresh) await deps.refresh(); };
   route('GET','/me',async ({user})=>({...user,wallets:await actorWallets(db,c,user)}));

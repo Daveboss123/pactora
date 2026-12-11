@@ -16,6 +16,7 @@ Run actual format, lint and GnoVM tests in `contracts/gno/realm`, followed by th
   - wallet unlink/relink, late failed transaction reporting, projection repair preview (rolls back) and apply;
   - bad uploads, abandoned-upload cleanup, document listing and restricted downloads;
   - failed/duplicated wallet calls, simulated RPC/mail outages and genuine recovery. Only failure injection and mail transport are simulated; PostgreSQL and Gno are real.
+  - the guarded catch-up route returns `404` without the secret, `503 {"status":"sync_failed"}` with a safe error type when catch-up throws, and `200` when it succeeds.
   - Every successful order event is matched to the raw transaction hash, execution result and immutable realm receipt, then compared with the final snapshot.
 
 ## Recorded local result
@@ -27,6 +28,8 @@ The 8 December 2026 regression (`node --test dist/tests/**/*.test.js` with a dis
 Catch-up regression: `npm run build` and the same disposable-database test command passed **7 tests, 0 skipped**, including the signed local workflow in read-ahead mode. An isolated database test forced a middle block to fail after later heights returned; only the earlier contiguous block was stored, and retry resumed at the failed height. No Onyx signing or cursor reset was performed.
 
 10 December UI pass: `npm run vercel-build` and the final `npm --prefix apps/web run build` passed. `npm test` with a fresh disposable local PostgreSQL database returned **7 passed, 0 failed, 0 skipped**, including the local signed workflow (`LOCAL ONLY`, block 61, 14 verified transitions). An earlier run of the same suite had reported **6 passed, 1 failed** in the notification-retry step: the retry delivery picked an arbitrary pending notification instead of the one that had just failed. The test now moves other pending notifications' due time forward first, so the assertion no longer depends on queue order. No application notification code changed.
+
+11 December 2026 indexer fix: `npm run build` passed and `npm test` with a fresh disposable local PostgreSQL database returned **7 passed, 0 failed, 0 skipped**. The signed workflow closed at block 65 with 14 verified transitions, and the same suite asserted the guarded `/internal/sync` route: `404` without the secret, `503 {"status":"sync_failed","error":{"code":"SYNC_UNAVAILABLE","type":"TypeError"}}` when catch-up throws, and `200` with the returned status when it succeeds. No Onyx transaction was signed and the hosted cursor was not reset. The hosted backlog measurement and the scheduler finding are in [deployment checks](DEPLOYMENT.md#catch-up-reliability-11-december-2026).
 
 ## Browser regression
 

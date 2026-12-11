@@ -56,7 +56,7 @@ The full product is deployed at <https://pactora-eight.vercel.app> from <https:/
 - **Database:** PostgreSQL from the Neon integration. Migrations run on cold start (`migrate()` is content-hashed and guarded by an advisory lock) and were also applied directly during provisioning. `/healthz` reads `pactora_migrations`.
 - **Evidence:** the private `pactora-evidence` S3-compatible bucket from the Neon integration. Upload/download links are still HMAC-signed and session-bound. The per-file limit is 4 MiB to stay inside Vercel's request/response ceiling.
 - **Auth mail:** SMTP via `SMTP_URL`/`MAIL_FROM`. The verification/reset send is awaited so a serverless invocation cannot be frozen before the message leaves the process. Delivery failures log a provider code only.
-- **Chain sync:** nothing long-lived runs in the function. Signing reads and reported transactions trigger a throttled `syncOnce` that advances up to 40 blocks per refresh. `<https://pactora-eight.vercel.app/internal/sync>` drains several batches inside a 25-second budget (plus one notification and document cleanup), a daily Vercel cron calls that route at `0 4 * * *`, and `.github/workflows/onyx-sync.yml` calls it every five minutes. Hobby cron frequency is daily, so the workflow is what keeps the cursor near the tip; the endpoint is a cheap no-op when caught up. Both callers use `Authorization: Bearer $CRON_SECRET` (the workflow reads the repository secret `PACTORA_SYNC_SECRET`); without the header the route returns 404. The workflow no-ops with a clear failure if the repository secret is missing, and scheduled workflows pause after 60 days without repository activity.
+- **Chain sync:** nothing long-lived runs in the function. Signing reads and reported transactions trigger a throttled `syncOnce` that advances up to 40 blocks per refresh. `<https://pactora-eight.vercel.app/internal/sync>` drains 120-block batches inside a 25-second budget (plus one notification and document cleanup), retries the first batch once after a short pause, and returns an explicit `503 {"status":"sync_failed"}` when a chain or database call still fails. A daily Vercel cron calls that route at `0 4 * * *`, and `.github/workflows/onyx-sync.yml` asks GitHub to call it every five minutes. Hobby cron frequency is daily, so a frequent caller is what keeps the cursor near the tip; the endpoint is a cheap no-op when caught up. Both callers use `Authorization: Bearer $CRON_SECRET` (the workflow reads the repository secret `PACTORA_SYNC_SECRET`); without the header the route returns 404. The workflow prints each response body, retries transient errors, and fails only after three attempts; it no-ops with a clear failure if the repository secret is missing, and scheduled workflows pause after 60 days without repository activity. GitHub's scheduler does not actually honour the five-minute cadence — see [catch-up reliability](#catch-up-reliability-11-december-2026).
 - **Request bodies:** `NODEJS_HELPERS=0` is set for production, preview and development. Vercel's helpers drain the request stream and only partially restore it, which made Fastify parse an empty JSON body; with helpers off, Fastify owns the stream for JSON and private binary uploads.
 - **Secrets:** `APP_ORIGIN`, `AUTH_SECRET`, `DOCUMENT_SECRET`, `CRON_SECRET`, `SMTP_URL`, `MAIL_FROM`, the `GNO_*` settings, `SUPPORT_EMAILS` and `S3_BUCKET` are stored as Vercel Secrets. `DATABASE_URL` and the `AWS_*` bucket names come from the integration. Never commit them or paste them into an issue, screenshot or chat.
 
@@ -75,9 +75,29 @@ Checks performed on 9 December 2026 against the hosted origin:
 | `GET /internal/sync` without a secret | `404` |
 | `GET /internal/sync` with `CRON_SECRET` | `200`; repeated calls advanced the cursor from block `1729289` to `1731809`, then a burst brought the lag to `4` |
 | `vercel crons ls` | one job: `/internal/sync` at `0 4 * * *` |
-| GitHub Actions `onyx-sync.yml` dispatch | success; hosted cursor at the tip (`lag 0`) |
+| GitHub Actions `onyx-sync.yml` dispatch | success; the cursor reached the tip (`lag 0`) that day; the 11 December measurement below shows the backlog that followed |
 
 Still to verify before presenting it as a completed hosted acceptance: a full peer signing run through Adena on the hosted URL (link each organisation's wallet, share the order and confirm one transition) and the counterparty notification check. Account/organisation isolation without wallets passed. Hosted sign-in mail delivery and link-opening are confirmed after the SMTP rotation below. The prior browser evidence in [ONYX_BROWSER_RESULTS.md](ONYX_BROWSER_RESULTS.md) is a local two-organisation run, not this hosted acceptance.
+
+### Catch-up reliability (11 December 2026)
+
+The scheduled `onyx-sync.yml` run at 07:19Z failed with `curl: (22) ... error: 500` three times. The route let a chain or database exception escape to Fastify's generic handler, so the caller saw an opaque 500 with no body. A dispatched run at 12:24Z succeeded, which points to a transient RPC/database blip rather than a code regression — but the caller could not tell the two apart.
+
+Changes made in response:
+
+- `/internal/sync` catches a failed catch-up and returns `503 {"status":"sync_failed","error":{"code":"SYNC_UNAVAILABLE","type":"…"}}`. The error `type` is safe to log; the message (which can contain the RPC URL) stays in server logs. A request without the correct `Authorization` header still returns `404`.
+- `catchUp` retries the first batch once after 1.5 s (unless the attempt already used 20 s of the function budget), drains 120-block batches instead of 40 (still inside the 25-second budget), and writes `chain_cursors.last_poll_error_at` when it ultimately fails, so **Network health** and `/operator/chain` show when the last poll broke.
+- The workflow prints the HTTP status and response body for every attempt, uses `--retry-all-errors`, and makes three attempts with a 45-second `--max-time` before failing, so one flaky request no longer turns into an unexplained red run. The end-to-end suite asserts the 404, the 503 body and the 200 path against a stub `catchUp`.
+
+Measured backlog: the 12:24Z dispatch returned `{"status":"ok","sync":{"nextHeight":1733741,"tip":1781928,"lag":48188}}` — 48,188 blocks behind. GitHub's scheduler is not honouring `*/5`: the workflow has six runs in total, and the scheduled ones fired at 10 Dec 00:22Z, 10 Dec 14:40Z and 11 Dec 07:19Z, roughly twice a day rather than every five minutes (288 runs a day). Onyx produces a block about every 3.9 s (≈22,000 blocks/day), so a caller that runs twice a day cannot catch up at 320–960 blocks per invocation.
+
+Consequence: `lag 0` in the 9 December table was that day's measurement, not the steady state. The indexer needs a real five-minute caller. Options, cheapest first:
+
+1. **cron-job.org** (free): a job every five minutes calling `https://pactora-eight.vercel.app/internal/sync` with `Authorization: Bearer <CRON_SECRET>`; enable failure notifications so a 503 raises an alert.
+2. **Cloudflare Worker** with a `*/5` cron trigger and the same header.
+3. **Vercel Pro cron** at five-minute cadence.
+
+Until one of those exists, a large backlog takes many manual or dispatched calls, because one invocation advances at most 960 blocks.
 
 ## Mail delivery
 
@@ -100,4 +120,4 @@ Notification email for purchase updates reuses the same transport (`apps/api/src
 
 ## Before hosted use
 
-The hosted stack now has TLS at the Vercel edge, a private evidence bucket, database-backed sessions, per-instance rate limiting and the daily cron catch-up. The SMTP app password has been rotated and hosted sign-in mail has been delivered and opened. Remaining release work: run the independent-account peer signing check, confirm the counterparty notification after a real hosted action, add alerting and backup/restore drills, and update any local `.env` that still holds the retired SMTP value. On Vercel Hobby, cron frequency is daily, so the signing-read refresh and `/internal/sync` are what keep the cursor close to the tip between cron runs; a long backlog costs several bounded calls. The Onyx deployment remains a competition acceptance environment, not a payment or production service.
+The hosted stack now has TLS at the Vercel edge, a private evidence bucket, database-backed sessions, per-instance rate limiting and the daily cron catch-up. The SMTP app password has been rotated and hosted sign-in mail has been delivered and opened. Remaining release work: give `/internal/sync` a real five-minute caller (GitHub's scheduler is not doing it), run the independent-account peer signing check, confirm the counterparty notification after a real hosted action, add alerting and backup/restore drills, and update any local `.env` that still holds the retired SMTP value. On Vercel Hobby, cron frequency is daily, so the signing-read refresh and that external caller are what keep the cursor close to the tip between cron runs; a long backlog costs several bounded calls. The Onyx deployment remains a competition acceptance environment, not a payment or production service.
