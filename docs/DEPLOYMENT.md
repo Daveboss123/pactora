@@ -99,6 +99,8 @@ Consequence: `lag 0` in the 9 December table was that day's measurement, not the
 2. **Cloudflare Worker** with a `*/5` cron trigger and the same header.
 3. **Vercel Pro cron** at five-minute cadence.
 
+The owner created a free cron-job.org account on 11 December 2026. Vercel cannot reveal an existing production secret, so `CRON_SECRET` and the repository secret `PACTORA_SYNC_SECRET` were rotated together to a fresh 48-character value at the same time; the new value was handed over in a local file that was deleted after pasting, never through chat or Git. The cron-job.org job is defined in that account, not in this repository: `GET`, the endpoint URL above, the bearer header, a 30-second timeout (the call needs up to 25 s), every five minutes, with failure notifications on.
+
 Until one of those exists, a large backlog takes many manual or dispatched calls, because one invocation advances at most 960 blocks.
 
 ## Mail delivery
